@@ -153,3 +153,40 @@ def test_hook_matches_whole_ids_only() -> None:
 def test_hook_fails_closed_on_bad_json() -> None:
     assert _hook("not json runs/sealed/x").returncode == 2
     assert _hook("not json at all").returncode == 0
+
+
+# Older commits hold per-case holdout scores in code/evaluation/history. The history stays (owner's choice), so git
+# commands that would print file contents from it are blocked; commands that print no file contents stay allowed.
+@pytest.mark.parametrize("command", [
+    "git show HEAD~3",
+    "git show c57a63b:code/evaluation/history/x_holdout.json",
+    "git log -p",
+    "git log --patch -- code",
+    "git log -p -- code/evaluation/history",
+    "git diff HEAD~5",
+    "git diff HEAD~5 -- .",
+    "git diff HEAD~5 -- code/evaluation/",
+    "git blame code/evaluation/history/x_holdout.json",
+    "cd .. && git show HEAD",
+    "git stash show -p",
+    "git format-patch -3",
+])
+def test_hook_blocks_git_history_contents(command: str) -> None:
+    result = _hook({"tool_name": "Bash", "tool_input": {"command": command}})
+    assert result.returncode == 2 and "history" in result.stderr.lower()
+
+
+@pytest.mark.parametrize("command", [
+    "git log --oneline -5",
+    "git log --stat -3",
+    "git status --short",
+    "git diff --stat",
+    "git diff --name-only HEAD~2",
+    "git diff -- code/runner.py code/prompts.py",
+    "git log -p -- code/guards.py",
+    "git show --stat HEAD",
+    "git add code/evaluation/history/ && git commit -q -m msg && git push -q",
+    "ls code/evaluation/history",
+])
+def test_hook_allows_git_without_history_contents(command: str) -> None:
+    assert _hook({"tool_name": "Bash", "tool_input": {"command": command}}).returncode == 0

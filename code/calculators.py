@@ -153,6 +153,13 @@ def _efficiency(pool: dict[str, Any], request: Request) -> float:
     return float(value) if value is not None else float("inf")
 
 
+SUGGESTION_NOTE = (
+    "The suggestion uses the data only. It cannot see rules written in the request or brief, such as booking at "
+    "most one reservation or complete block at its signed amount, or a creative or placement restriction on which "
+    "ad may run. If such a rule applies, follow it, and list every ad x scope you changed in "
+    "deviations_from_suggestion with reason request_rule and the quote.")
+
+
 def candidates(store: Store) -> dict[str, Any]:
     """Fundable client ad x scope pairs ranked by the objective, exclusions with reasons, and a suggested fill:
     best pair first up to its cap, one ad per scope, until the budget runs out."""
@@ -201,7 +208,7 @@ def candidates(store: Store) -> dict[str, Any]:
         funded.add(scope)
         left -= amount
         room[scope] = room.get(scope, amount) - amount
-    return {"objective": req.objective, "budget_usd": req.budget_usd,
+    return {"objective": req.objective, "budget_usd": req.budget_usd, "note": SUGGESTION_NOTE,
             "ranked": [dict(c, rank=i + 1) for i, (_, c) in enumerate(ranked)], "excluded": excluded,
             "suggested_allocations": suggested, "unallocated_after_suggestion": round(left, 2),
             "scope_room_after_suggestion": {s: round(v, 2) for s, v in room.items()}}

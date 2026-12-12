@@ -9,6 +9,19 @@ from store import Request, Store, load_requests
 from tools import ToolBox
 
 
+def test_candidates_warn_about_text_rules() -> None:
+    """Prompt fix (shadow run): the suggestion is metrics-only, so it says which request rules it cannot see."""
+    note = candidates(Store(_req("case_01")))["note"].lower()
+    for words in ("request", "brief", "reservation", "creative", "deviations_from_suggestion"):
+        assert words in note
+
+
+def test_prompt_asks_for_both_pairs_of_a_swap() -> None:
+    import prompts
+    text = " ".join(prompts.DECIDER_SYSTEM.split()).lower()
+    assert "swap" in text and "both" in text and "dropped" in text and "added" in text
+
+
 def _req(case_id: str) -> Request:
     return next(r for r in load_requests(DATA_DIR / "sample_marketing_requests.csv") if r.case_id == case_id)
 

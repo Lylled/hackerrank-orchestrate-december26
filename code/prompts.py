@@ -23,7 +23,8 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "confirmed secondary within the limit) ranked best first for the request's objective, each with its "
         "computed primary, secondary and pair_cap_usd; the excluded pairs with their reasons; and a "
         "suggested_allocations plan that funds the best pair in each scope up to its cap until the budget runs out, "
-        "with unallocated_after_suggestion and scope_room_after_suggestion. No inputs."),
+        "with unallocated_after_suggestion and scope_room_after_suggestion, and a note on the request rules the "
+        "suggestion cannot see. No inputs."),
     "get_ad_limits": (
         "Returns ad-specific spend or capacity limits for this case's scopes reported by the cutoff, with "
         "in_effect. A limit in effect caps that ad in that scope below the scope cap. No inputs."),
@@ -81,6 +82,8 @@ Rules:
    - pending_evidence: a better option's report is still pending; give "source_id" of that pending report.
    - budget_used: the budget is fully allocated.
    - cap_or_ad_limit: the pair is funded exactly at its cap.
+   List every ad x scope whose amount differs from the suggestion. A swap (another ad in a suggested pair's place)
+   changes two pairs: list both, the dropped one and the added one, each with its own reason.
 5. Read the request text carefully: it may redefine what counts (for example households instead of individuals) or
    add rules. Peer ads and other brands' results are benchmarks only and never justify funding on their own.
 6. Use completed A/B comparisons to say what they support; credit a specific element only if the comparison varied
