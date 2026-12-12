@@ -16,6 +16,11 @@ conflict: organizer files (problem_statement.md, README.md, AGENTS.md, SUBMISSIO
    (SendUserFile) before the session ends.**
 3. Check the latest eval scoreboard (`code/evaluation/history/`) before changing anything.
 4. Pick the next item from docs/BACKLOG.md, mark it in progress.
+5. Holdout discipline: per-case analysis only through `code/evaluation/devonly.py`; holdout is read
+   in aggregate (`main.py score --split holdout`). The PreToolUse hook in `.claude/hooks/holdout_guard.py`
+   enforces this; don't work around it. Never hardcode holdout case IDs.
+6. Open owner request: **after Task 12, report numbers on how the F-S prompt fix succeeded**
+   (see BACKLOG 5c, F-S). The owner must also choose whether to keep or revert F-S.
 
 ## What we are building
 A marketing budget-allocation tool for an agency's existing clients. Each client

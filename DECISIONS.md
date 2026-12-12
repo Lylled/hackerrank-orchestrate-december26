@@ -93,3 +93,15 @@ Format: date · what · why · who decided · measured result.
   5. Tests (code/tests/test_sealing.py, 18 tests) for every layer; tests
      derive holdout IDs instead of hardcoding them.
   Who: Claude built; owner approved the design.
+- Old holdout per-case scores stay in git history (owner, 2026-12-12; no
+  history rewrite). The holdout guard hook now also blocks git commands that
+  would print file contents from the evaluation history folder (show without
+  --stat; log -p and diff without a `-- <paths>` filter outside the folder;
+  format-patch; stash show -p). Summaries and messages stay allowed. Known
+  side effect: prose in a Bash heredoc that looks like such a command is
+  blocked too; write docs with the Edit tool. Who: owner decided; Claude
+  built (8f90e7b, 22 new hook tests).
+- Prompt fix F-S kept on the branch pending owner decision: it did not cut
+  unsupported_reason retries (10→9 on shadow) and caused one dev regression
+  (case_04). Numbers in BACKLOG 5c. Who: owner approved trying it; Claude
+  measured.

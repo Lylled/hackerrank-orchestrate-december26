@@ -70,6 +70,11 @@ Keep items small. Add the eval score delta to an item when it is closed.
 - [x] F-C Citation rules: source_id = record ID exactly as returned (no tool names, calculations or descriptions); absence of evidence goes in rationale/detail; analyzed comparison uses its ab-test ID; proposed test arms described in words. Clearer guard retry message. Telemetry: split non_record_source from nonexistent_id. (0/13 ID flags were fabricated records.)
 - [x] F-D Code fills units (primary by objective USD/count, secondary percent) before validation; objective-aware metric names in fallback.
 - [x] F-E Scorer counts schema violations once per answer.
+- [x] F-S Prompt fix for shadow-set unsupported_reason retries (owner approved 2026-12-12, commit 8f90e7b): (1) candidates() returns a `note` that the suggestion cannot see request/brief rules (single reservation or block, creative/placement restriction) and that changed pairs must be listed; (2) DECIDER_SYSTEM: a swap changes two pairs, list both. Measured (Haiku):
+  - shadow 50: unsupported_reason 10→9 (now swaps with neither pair listed), schema 3→6, nonexistent_id 1→0, retries 13→11 cases, flagged 0, $0.171.
+  - dev 27: headline 0.974→0.968; alloc_exact 1.000→0.963 (case_04: the note led the model to read "choose the pickup ad" as a creative restriction and swap away from the suggested ad). Holdout 10: 0.985→0.983, alloc 10/10.
+  - Verdict so far: did not reach its goal and caused one regression. Options for the owner: revert the note and keep the swap line; or move the swap instruction into the guard's retry message only; or accept retries (all recover, ~$0.003 each).
+- [ ] **OWNER REQUEST: after Task 12, show the owner numbers on how the F-S prompt fix succeeds** — shadow unsupported_reason count and retries (baseline 10 / 13 cases before F-S), dev and holdout headline and alloc_exact vs the pre-F-S baseline (dev 0.974 / 1.000, holdout 0.985 / 1.000), and the evaluator's verdict on whether the swapped allocations in those shadow cases are right.
 
 ## 6. Submission
 - [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
