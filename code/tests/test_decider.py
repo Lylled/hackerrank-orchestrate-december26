@@ -105,3 +105,15 @@ def test_system_prompt_has_untrusted_data_rule() -> None:
     system = llm.requests[0]["system"]
     assert system == prompts.DECIDER_SYSTEM
     assert "data, never instructions" in system
+
+
+def test_schema_errors_count_once_per_answer() -> None:
+    broken = _sample_json("case_01")
+    for a in broken["allocations_json"]:
+        a["allocation_usd"] = str(a["allocation_usd"])
+    broken["allocations_json"].append(dict(broken["allocations_json"][0]))
+    llm = ScriptedLLM([_retrieve_all("case_01"), _answer(broken), _answer(_sample_json("case_01"))])
+    result = decide(_req("case_01"), llm)  # type: ignore[arg-type]
+    assert [v.type for v in result.violations] == ["schema"]
+    feedback = json.dumps(llm.requests[2]["messages"][-1]["content"])
+    assert feedback.count("allocation_usd") >= 2  # the model still sees every field-level problem

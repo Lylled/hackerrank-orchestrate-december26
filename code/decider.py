@@ -60,6 +60,13 @@ def _add_usage(total: dict[str, int], message: Any) -> None:
     total["cache_read"] += getattr(u, "cache_read_input_tokens", 0) or 0
 
 
+def _one_schema_per_answer(found: list[Violation]) -> list[Violation]:
+    """Telemetry counts one schema violation per rejected answer, however many fields it broke."""
+    schema = [v.detail for v in found if v.type == "schema"]
+    rest = [v for v in found if v.type != "schema"]
+    return ([Violation("schema", "; ".join(schema))] if schema else []) + rest
+
+
 def decide(request: Request, llm: LLM, max_turns: int = 20) -> CaseResult:
     start = time.time()
     box = ToolBox(request)
@@ -98,7 +105,7 @@ def decide(request: Request, llm: LLM, max_turns: int = 20) -> CaseResult:
             if checked is not None and not last:
                 plan = finalize(checked, request, box)
                 break
-        violations += last
+        violations += _one_schema_per_answer(last)
         events.append({"type": "guard", "violations": [v.__dict__ for v in last]})
         if retries >= MAX_RETRIES:
             break
