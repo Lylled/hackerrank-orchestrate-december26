@@ -214,3 +214,14 @@ Format: date · what · why · who decided · measured result.
   0.916 (noise level); holdout (aggregate) 0.958 -> 0.964, creative 0.900
   -> 1.000; tests without creative: dev 3 -> 0, shadow 5 -> 0 with the same
   7 proposed tests; shadow retries 3 -> 2. Kept. Who: owner; Claude built.
+- I2 evidence fix (owner approved after an offline simulation): worked
+  answers cite 0 of 48 ineligible scopes while Sonnet cited 36 extra
+  ineligible scopes, so finalize() drops ineligible-scope citations; it also
+  cites the ad behind each creative recommendation when the model retrieved
+  it. Missing deliveries had no clean rule (citing all would add 141
+  extras), left alone. Measured (Sonnet, no cached replays) vs fix A: dev
+  0.978 -> 0.994, evidence precision 0.916 -> 0.970, recall 0.928 -> 0.958;
+  holdout (aggregate) 0.964 -> 0.971, precision 0.926 -> 0.996, recall
+  0.938 -> 0.952; shadow retries 2 -> 1. Dev alloc_exact 0.963 -> 1.000 is
+  case_28 going right this run: run-to-run variation, not this fix (it does
+  not touch allocations). Kept. Who: owner; Claude built.

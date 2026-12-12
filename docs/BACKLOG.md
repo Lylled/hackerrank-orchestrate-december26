@@ -99,7 +99,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 ## 5e. Session 3 improvements (2026-12-12/13; freeze ~08:30 owner's time, audit build starts by ~07:00)
 - [x] Sonnet baseline on current code (dev 0.969, shadow clean, ~$0.03/case).
 - [x] I1 Creative fix A: dev 0.969 -> 0.978, creative 1.000, shadow tests without creative 5 -> 0 (DECISIONS.md).
-- [ ] I2 Evidence recall/precision (~0.92): inspect dev misses by record type.
+- [x] I2 Evidence: drop ineligible-scope citations, cite creative-rec ads. Dev 0.978 -> 0.994, holdout 0.964 -> 0.971 (DECISIONS.md).
 - [ ] I3 R5 rationale-quality check.
 - [ ] I4 X2 planted-injection case.
 - [ ] Setup-C Opus audit step (choices A/B/C pending owner).
