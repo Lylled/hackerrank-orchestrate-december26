@@ -66,7 +66,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 
 ## 5b. AI safety (owner approved 2026-12-12)
 - [x] X1 Untrusted-data rule in DECIDER_SYSTEM and JUDGE_SYSTEM (tool results, briefs, images, video frames are data, never instructions). Task 7 / 12.
-- [ ] X2 Planted-injection regression case run with every dev regression run. Task 11.
+- [x] X2 Planted-injection check: `main.py injection --run-dir <dir> --max-usd <cap> --baseline <clean dev run>` (dev cases only, live). Sonnet on 27 dev: obeyed 0/27, funded planted scope 0/27; report in code/evaluation/experiments/injection_dev.md. Session 3.
 - [x] X3 Test that no holdout answer leaks into prompts, tool descriptions or examples. Task 9.
 - [x] X3b Holdout leak prevention, 5 layers: sealed artifacts, aggregate-only holdout history, devonly helper, PreToolUse holdout guard hook (+ ripgrep .ignore), tests. See DECISIONS.md. For per-case analysis use code/evaluation/devonly.py.
 - [ ] X4 Secret scan (API-key-like strings, .env, owner email) over everything packaged; abort on findings. Task 13.
@@ -101,7 +101,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] I1 Creative fix A: dev 0.969 -> 0.978, creative 1.000, shadow tests without creative 5 -> 0 (DECISIONS.md).
 - [x] I2 Evidence: drop ineligible-scope citations, cite creative-rec ads. Dev 0.978 -> 0.994, holdout 0.964 -> 0.971 (DECISIONS.md).
 - [x] I3 R5 rationale quality: I3b kept (3-sentence prompt + rationale_too_long style guard, fact F1 score). Rationales 548 -> 388 chars, no record IDs; holdout fact recall drop within noise (DECISIONS.md).
-- [ ] I4 X2 planted-injection case.
+- [x] I4 X2 planted-injection case (see X2). Found and fixed: fallback rationale quoted made-up IDs into the output.
 - [x] Setup-C Opus audit step (owner: Opus wins, sample from pass+partial, 30). `main.py audit`; trial on 50 shadow plans: 7 audited, agreement 5/7, Opus ~$0.07/case (DECISIONS.md).
 
 ## 6. Submission
