@@ -110,6 +110,16 @@ def cmd_audit(args: argparse.Namespace) -> int:
     return 0 if len(opus) == len(picked) else 1
 
 
+def cmd_usage(args: argparse.Namespace) -> int:
+    from evaluation.usage import usage_report
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(usage_report(Path(args.run), cap_usd=args.cap_usd), encoding="utf-8")
+    print(f"wrote {out}")
+    return 0
+
+
 def cmd_calibrate(args: argparse.Namespace) -> int:
     from collections import Counter
 
@@ -177,6 +187,11 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--workers", type=int, default=4)
     a.add_argument("--no-cache", action="store_true")
     a.set_defaults(func=cmd_audit)
+    u = sub.add_parser("usage", help="write usage_report.md from a run's call logs (decider, judge, audit)")
+    u.add_argument("--run", required=True)
+    u.add_argument("--out", default="code/evaluation/usage_report.md")
+    u.add_argument("--cap-usd", type=float, default=100.0, help="project cost cap shown in the report")
+    u.set_defaults(func=cmd_usage)
     c = sub.add_parser("calibrate", help="judge dev worked plans and deliberately broken copies")
     c.add_argument("--model", default="dev")
     c.add_argument("--max-usd", type=float, required=True)

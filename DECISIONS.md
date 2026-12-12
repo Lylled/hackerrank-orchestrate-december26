@@ -255,3 +255,10 @@ Format: date · what · why · who decided · measured result.
   confirmed 1 of 2 Haiku fails, 0/5 false passes (95% interval 0-43%).
   Final verdicts: pass 17, partial 32, fail 1. Projected for 500 cases:
   about $1.2 Haiku + $3-4 Opus. Who: owner chose; Claude built.
+- E5 usage report (owner asked; minor design decided by Claude): built from
+  the per-call logs (decider, judge, audit folders, sealed calls in totals
+  only), one row per stage and model with calls, cached replays, four token
+  counts and cost, plus the decider's retries, flagged, fallbacks and guard
+  violations by type, labelled as hallucination vs format/style types.
+  Checked against the I3b shadow run: figures match the run summaries
+  ($1.6497 decider, $0.1189 Haiku, $0.4734 Opus). Who: owner; Claude built.

@@ -53,7 +53,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] E2 LLM judge agent with its own read-only tools: evidence / reasoning / decision verdict per case, with reasons.
 - [~] E3 Calibrate the judge on samples (does it agree with worked plans? spot-check).
 - [~] E4 evaluation.md generator (one verdict per scored case_id) + scored traces export.
-- [ ] E5 usage_report.md generator from the call log of the final run.
+- [x] E5 usage_report.md generator: `main.py usage --run <dir>` (per stage x model calls/tokens/cost, decider retry and violation telemetry; sealed cases in totals only). Session 3.
 
 ## 5. Regression eval + CI
 - [x] R1 Sample scorer vs sample_output.csv: per-field metrics (allocations exact/overlap, unallocated, metric values/status, meets_limit, comparison ids, evidence-ref recall/precision, creative refs).
