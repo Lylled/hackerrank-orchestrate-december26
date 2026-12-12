@@ -93,8 +93,11 @@ def wildcard_reason(text: str) -> str | None:
     for token in WILDCARD.findall(text):
         if not re.search(r"[\w.]", token.replace("_", "")):
             continue
-        tails = {token, token.rsplit("/", 1)[-1], "/".join(token.rsplit("/", 2)[-2:])}
-        if any(fnmatch.fnmatchcase(answer, tail) for answer in ANSWERS for tail in tails):
+        parts = token.removeprefix("./").split("/")
+        # Compare as many trailing path parts as the answers path has, so a folder wildcard such as runs/x/* is
+        # checked against "dataset/sample_output.csv" whole and only matches when its folder part can match too.
+        tail, answer = ("/".join(parts[-2:]), ANSWERS[1]) if len(parts) > 1 else (parts[0], ANSWERS[0])
+        if fnmatch.fnmatchcase(answer, tail):
             return "the worked answers file (through a wildcard; name the files you need instead)"
     return None
 
