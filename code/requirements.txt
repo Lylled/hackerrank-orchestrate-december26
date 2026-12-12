@@ -1,0 +1,5 @@
+anthropic>=2.20,<3
+pydantic>=2.7,<3
+pytest>=8
+ruff>=0.6
+mypy>=1.11

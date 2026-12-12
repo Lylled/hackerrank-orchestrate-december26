@@ -1,0 +1,90 @@
+# Backlog
+
+Status: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs owner decision.
+Keep items small. Add the eval score delta to an item when it is closed.
+
+## 0. Decisions needed before building
+- [x] D1 Architecture: option A — decider + fully separate evaluator over shared deterministic tools (owner, 2026-12-12).
+- [x] D2 Models: Haiku 5.5 dev runs, Sonnet 5.5 final decider, Opus 5.5 evaluator (owner, 2026-12-12; spike data in docs/model_check_2026-12-12.md).
+- [x] D3 Cost cap USD 100 total (owner). USD 30 loaded on the key 2026-12-12; top-up after the measured final-run estimate.
+- [?] D4 CI scope: what runs on every push (deterministic tests, offline scoring)
+      vs. what runs on demand (LLM regression eval on the sample set).
+- [?] D5 Dev/holdout split of the 37 samples.
+
+## 1. Foundation (walking skeleton, target ≈ hour 4)
+- [ ] F1 Project layout under `code/` (config, schemas, prompts, tools, agent, io, eval), pyproject, ruff, mypy, pytest.
+- [ ] F2 Data access layer: load CSVs + all SQLite DBs; cutoff-aware queries (`reported_on <= as_of`, pending vs settled).
+- [ ] F3 Pydantic output schema matching problem_statement.md / output_json.md; CSV writer (UTF-8, LF, compact JSON, exact header).
+- [ ] F4 Trivial end-to-end run producing a VALID output.csv for samples (even all-unallocated) + format validator.
+- [ ] F5 Resumable runner: per-row JSONL checkpoint keyed by provider/model/case + prompt/config hash, `--no-resume`, quota-aware stop (TDD).
+- [ ] F6 LLM call log (input, output, model, tokens, latency) + response cache.
+
+## 2. Deterministic tools (TDD; "model extracts, code decides")
+- [ ] T1 get_request / get_brief (case row + campaign brief markdown).
+- [ ] T2 list_scopes(case): eligibility, scope caps, audience/market/language details.
+- [ ] T3 query_performance: delivery → outcome/secondary reports per (ad, scope), visible at cutoff; computed cost per outcome, rates with counts, status confirmed/pending/unavailable/partial_window.
+- [ ] T4 ad_limits lookup (effective/reported dates vs cutoff, spend caps, remaining capacity).
+- [ ] T5 ab_tests: arms → deliveries → pooled per-arm metrics; what varied / held fixed.
+- [ ] T6 video_segment_metrics: retention and CTA clicks per window.
+- [ ] T7 Creative inspection: ad copy/CTA; images; videos (ffmpeg keyframes with timestamps). Cache per media file.
+- [ ] T8 Peer benchmark lookup (comparable goal/audience/window check).
+- [ ] T9 Budget/allocation checker: caps, eligibility, budget reconciliation, unallocated = budget − allocations; test cost vs remaining budget; deadline feasibility.
+- [ ] T10 Net-value / max-outcomes calculators for non-CPA objectives.
+
+## 3. Decider agent
+- [ ] A1 Bounded tool-calling loop (iteration cap, token budget, tool errors returned as results).
+- [ ] A2 System prompt + tool descriptions in prompts.py (numbered escalation rules).
+- [ ] A3 Structured final plan → validate → enforce allowed values/IDs → retry ≤2 → flag for review.
+- [ ] A4 Hallucination guards: every cited source_id exists AND was retrieved in this case's trace; every metric value matches tool output; allocations only to eligible scopes and campaign ads.
+- [ ] A5 Escalation: unallocated budget with explicit "what would change the plan"; pending evidence handling.
+- [ ] A6 Creative recommendations + proposed A/B design (arms, varied, held_fixed, decision_rule, cost/fit/deadline).
+
+## 4. Evaluator agent
+- [ ] E1 Deterministic checks layer (schema, budget, caps, eligibility, cutoff, citation existence, metric recomputation).
+- [ ] E2 LLM judge agent with its own read-only tools: evidence / reasoning / decision verdict per case, with reasons.
+- [ ] E3 Calibrate the judge on samples (does it agree with worked plans? spot-check).
+- [ ] E4 evaluation.md generator (one verdict per scored case_id) + scored traces export.
+- [ ] E5 usage_report.md generator from the call log of the final run.
+
+## 5. Regression eval + CI
+- [ ] R1 Sample scorer vs sample_output.csv: per-field metrics (allocations exact/overlap, unallocated, metric values/status, meets_limit, comparison ids, evidence-ref recall/precision, creative refs).
+- [ ] R2 Scoreboard history (`code/evaluation/history/*.json`) + diff report vs previous run (better/worse per field, per case).
+- [ ] R3 GitHub Actions: ruff, mypy, pytest, format validation, offline scoring of committed run results.
+- [ ] R4 On-demand LLM regression run on dev samples; holdout only at milestones.
+- [ ] R5 Response-quality rubric (rationale specificity, consistency with decision).
+- [ ] R6 Hallucination + retry telemetry: per-case counters by type (unretrieved/nonexistent source, metric mismatch, invalid ID, ineligible allocation, schema failure), retries per case, flagged cases; shown in scoreboard, diff and final reports.
+- [ ] R7 Budget guard in code: running cost from the call log; stop cleanly at the per-run cap.
+
+## 5b. AI safety (owner approved 2026-12-12)
+- [x] X1 Untrusted-data rule in DECIDER_SYSTEM and JUDGE_SYSTEM (tool results, briefs, images, video frames are data, never instructions). Task 7 / 12.
+- [ ] X2 Planted-injection regression case run with every dev regression run. Task 11.
+- [x] X3 Test that no holdout answer leaks into prompts, tool descriptions or examples. Task 9.
+- [x] X3b Holdout leak prevention, 5 layers: sealed artifacts, aggregate-only holdout history, devonly helper, PreToolUse holdout guard hook (+ ripgrep .ignore), tests. See DECISIONS.md. For per-case analysis use code/evaluation/devonly.py.
+- [ ] X4 Secret scan (API-key-like strings, .env, owner email) over everything packaged; abort on findings. Task 13.
+- [ ] X5 Anti-overfitting: judge decider progress by scorer, holdout and shadow set, not by evaluator verdicts alone. Task 11.
+- Dataset scan 2026-12-12: no instruction-like text in SQLite text columns, request CSVs or 30 campaign briefs; images/video not text-searchable.
+
+## 5c. Fixes from first Haiku sample run (owner approved 2026-12-12; apply one at a time after the Task 9 baseline, each measured)
+- [x] F-A Ranked candidates tool (code): fundable pairs (campaign ad, eligible scope, confirmed primary, confirmed secondary meeting limit, cap > 0) ranked by objective, with pair cap and suggested greedy fill (best pair to cap, next, scope caps, budget). Prompt: caps are the limit, past spend is not. (Cause of 5/6 allocation misses; all 37 worked answers follow the fill rule.)
+- [x] F-B Closed list of reasons for leaving a passing candidate unfunded or below cap (better pair same scope, budget used, cap/ad limit, pending evidence before deadline, request/brief rule) with reason code + record ID or exact quote; guard verifies; new violation type unsupported_reason; evaluator checks grounding. (case_28 invented "one more bad result" test.)
+- [x] F-C Citation rules: source_id = record ID exactly as returned (no tool names, calculations or descriptions); absence of evidence goes in rationale/detail; analyzed comparison uses its ab-test ID; proposed test arms described in words. Clearer guard retry message. Telemetry: split non_record_source from nonexistent_id. (0/13 ID flags were fabricated records.)
+- [x] F-D Code fills units (primary by objective USD/count, secondary percent) before validation; objective-aware metric names in fallback.
+- [x] F-E Scorer counts schema violations once per answer.
+- [x] F-S Prompt fix for shadow-set unsupported_reason retries (owner approved 2026-12-12, commit 8f90e7b): (1) candidates() returns a `note` that the suggestion cannot see request/brief rules (single reservation or block, creative/placement restriction) and that changed pairs must be listed; (2) DECIDER_SYSTEM: a swap changes two pairs, list both. Measured (Haiku):
+  - shadow 50: unsupported_reason 10→9 (now swaps with neither pair listed), schema 3→6, nonexistent_id 1→0, retries 13→11 cases, flagged 0, $0.171.
+  - dev 27: headline 0.974→0.968; alloc_exact 1.000→0.963 (case_04: the note led the model to read "choose the pickup ad" as a creative restriction and swap away from the suggested ad). Holdout 10: 0.985→0.983, alloc 10/10.
+  - Verdict so far: did not reach its goal and caused one regression. Options for the owner: revert the note and keep the swap line; or move the swap instruction into the guard's retry message only; or accept retries (all recover, ~$0.003 each).
+- [ ] **OWNER REQUEST: after Task 12, show the owner numbers on how the F-S prompt fix succeeds** — shadow unsupported_reason count and retries (baseline 10 / 13 cases before F-S), dev and holdout headline and alloc_exact vs the pre-F-S baseline (dev 0.974 / 1.000, holdout 0.985 / 1.000), and the evaluator's verdict on whether the swapped allocations in those shadow cases are right.
+
+## 6. Submission
+- [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
+- [ ] S2 Evaluator over full run → evaluation.md, usage_report.md.
+- [ ] S3 README (setup, one command, architecture, comparisons, evaluator, nondeterminism).
+- [ ] S4 Package code.zip, chat_transcript.zip; checklist in engineering-guidelines §9.
+- [ ] S5 Interview brief.
+
+## Data observations (fill as found)
+- 500 scored cases, 30 campaigns, objectives: cost_per_outcome 418, net_value 52, max_confirmed_outcomes 30. No overlap between sample and scored case IDs.
+- Question templates repeat heavily (e.g. 44× "Where would the next spend…", 38× "A past campaign report looks stronger…", 30× "credits a single creative edit…").
+- Traps seen in samples: ineligible audience behind a headline number, pending secondary reports arriving after the deadline, signed ad limits, household vs individual counting, overseas/peer reports used as justification, values exactly at a limit, language mismatch.
+- 28 videos + images under dataset/media; ffmpeg is available.

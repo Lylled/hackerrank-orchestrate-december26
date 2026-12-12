@@ -1,0 +1,39 @@
+{
+ "timestamp": "2026-12-12T15:18:32Z",
+ "commit": "89f9f7d",
+ "model": "claude-haiku-5-5",
+ "split": "holdout",
+ "run_dir": "runs/dev",
+ "n_cases": 10,
+ "missing": 0,
+ "headline": 0.9077,
+ "fields": {
+  "alloc_amount_error_usd": 15.6,
+  "alloc_exact": 0.9,
+  "alloc_pair_jaccard": 0.9333,
+  "comparison_match": 1.0,
+  "creative_presence_agree": 0.9,
+  "evidence_precision": 0.8665,
+  "evidence_recall": 0.3431,
+  "meets_limit_acc": 1.0,
+  "metric_pair_recall": 0.95,
+  "metric_status_acc": 1.0,
+  "metric_value_acc": 1.0,
+  "test_proposed_agree": 1.0,
+  "unallocated_match": 1.0
+ },
+ "flagged": 0,
+ "retries": 1,
+ "violations_by_type": {
+  "nonexistent_id": 2
+ },
+ "cost_usd": 0.0565,
+ "usage": {
+  "calls": 31,
+  "input": 84,
+  "output": 54466,
+  "cache_write": 208658,
+  "cache_read": 316229
+ },
+ "seconds_mean": 20.6
+}

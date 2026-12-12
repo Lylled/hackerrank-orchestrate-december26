@@ -2,6 +2,8 @@
 
 Read engineering-guidelines.md
 
+Then read docs/PROJECT_BRIEF.md (owner's standing instructions and session checklist), docs/BACKLOG.md and DECISIONS.md.
+
 ## Start here
 
 1. Read the [problem statement](problem_statement.md) for the task. Use the published [output contract](problem_statement.md#required-output) and [tool and evaluator requirements](problem_statement.md#what-you-need-to-build) when implementing or checking a run.
