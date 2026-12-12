@@ -1,0 +1,32 @@
+{
+ "timestamp": "2026-12-12T21:47:35Z",
+ "commit": "857917b",
+ "model": "claude-sonnet-5-5",
+ "split": "shadow",
+ "run_dir": "../runs/sonnet_i3b_shadow",
+ "n_cases": 50,
+ "missing": 0,
+ "headline": null,
+ "fields": {},
+ "flagged": 0,
+ "retries": 20,
+ "violations_by_type": {
+  "non_record_source": 1,
+  "rationale_too_long": 20,
+  "unsupported_reason": 3
+ },
+ "cost_usd": 1.6497,
+ "usage": {
+  "calls": 186,
+  "input": 512,
+  "output": 77270,
+  "cache_write": 297521,
+  "cache_read": 1322027
+ },
+ "seconds_mean": 10.3,
+ "tests_without_creative": 0,
+ "rationale_ids": 10,
+ "rationale_tool_names": 0,
+ "rationale_chars_median": 359.5,
+ "cases": {}
+}
