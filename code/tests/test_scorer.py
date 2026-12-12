@@ -90,3 +90,9 @@ def test_holdout_answers_not_in_prompts() -> None:
         answer_ids = set(re.findall(r"\b[a-z-]+_\d+\b", json.dumps(answer)))
         assert not answer_ids & prompt_ids, (case_id, answer_ids & prompt_ids)
         assert answer["rationale"][:60] not in prompt_text
+
+
+def test_holdout_diff_hides_cases() -> None:
+    prev = {"fields": {"alloc_exact": 0.8}, "cases": {"case_05": {"alloc_exact": 1.0}}}
+    cur = {"fields": {"alloc_exact": 0.7}, "cases": {"case_05": {"alloc_exact": 0.0}}}
+    assert "case_05" not in diff(prev, cur, per_case=False)

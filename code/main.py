@@ -52,7 +52,7 @@ def cmd_score(args: argparse.Namespace) -> int:
           f"flagged {summary['flagged']}, retries {summary['retries']}, violations {summary['violations_by_type']}, "
           f"cost ${summary['cost_usd']}")
     if prev is not None:
-        print(diff(prev, summary))
+        print(diff(prev, summary, per_case=args.split != "holdout"))
     return 0
 
 

@@ -129,7 +129,7 @@ def _arrow(field: str, before: float, after: float) -> str:
     return "▲" if better else "▼"
 
 
-def diff(prev: dict[str, Any], cur: dict[str, Any]) -> str:
+def diff(prev: dict[str, Any], cur: dict[str, Any], per_case: bool = True) -> str:
     lines = ["| field | before | after | |", "|---|---|---|---|"]
     rows: list[tuple[str, float, float]] = []
     if prev.get("headline") is not None and cur.get("headline") is not None:
@@ -149,6 +149,8 @@ def diff(prev: dict[str, Any], cur: dict[str, Any]) -> str:
         moves = [f"{f} {a[f]:.2f}→{b[f]:.2f}" for f in sorted(set(a) & set(b)) if abs(a[f] - b[f]) > 1e-9]
         if moves:
             changed.append(f"- {case_id}: " + ", ".join(moves))
+    if not per_case:
+        return "\n".join(lines + ["", "Per-case changes hidden (holdout is read in aggregate only)."])
     return "\n".join(lines + ["", "Per-case changes:"] + (changed or ["- none"]))
 
 
