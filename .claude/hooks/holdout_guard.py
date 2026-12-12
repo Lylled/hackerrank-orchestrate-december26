@@ -88,11 +88,11 @@ ANSWER_DIRS = {"", ".", "..", "dataset", str(ROOT), str(ROOT / "dataset")}
 
 
 def wildcard_reason(text: str) -> str | None:
-    """A wildcard path that could expand to the worked answers file (e.g. dataset/*.csv). Bare `*` or `**` and
-    tokens without a letter, digit or dot are ignored so markdown and arithmetic stay allowed."""
+    """A wildcard path that could expand to the worked answers file (e.g. dataset/*.csv). Only path-like tokens
+    (with a dot or slash) count, so markdown, arithmetic and regex fragments stay allowed."""
     for token in WILDCARD.findall(text):
-        if not re.search(r"[\w.]", token.replace("_", "")):
-            continue
+        if not re.search(r"[\w.]", token.replace("_", "")) or not re.search(r"[./]", token):
+            continue  # not path-like: markdown, arithmetic or a regex fragment such as s*
         parts = token.removeprefix("./").split("/")
         # Compare as many trailing path parts as the answers path has, so a folder wildcard such as runs/x/* is
         # checked against "dataset/sample_output.csv" whole and only matches when its folder part can match too.

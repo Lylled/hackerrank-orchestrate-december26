@@ -213,6 +213,8 @@ def test_hook_blocks_indirect_answer_reads(payload: dict[str, Any]) -> None:
 @pytest.mark.parametrize("command", [
     "ls code/tests/*.py",
     "ls code/evaluation/experiments/2026-12-12_session2/*",
+    "python main.py score --run x | grep -v '^\\s*$'",
+    "grep -E 'a?b' notes.txt",
     "grep -rn def code/",
     "grep -n x dataset/sample_marketing_requests.csv",
     "ls dataset",
