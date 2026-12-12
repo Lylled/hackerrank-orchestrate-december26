@@ -282,7 +282,10 @@ Format: date · what · why · who decided · measured result.
   no pre-LLM gate and no multilingual injection test. Who: owner decided.
 - Skills from engineering-guidelines section 10 not available in this
   environment: threat-model, rampstack-skills:test-case-authoring,
-  eval-loop, egm-lite; this was not reported until session 3. Substitutes:
+  eval-loop; this was not reported until session 3. (Correction: egm-lite
+  is installed via the synced egm plugin and is owner-only, so it does not
+  show in Claude's skill list; it reviews a diff or PR, not the whole repo.)
+  Substitutes:
   eval-loop -> scorer + history diff + holdout/shadow runs after every
   change; test-case-authoring -> 27/10 dev/holdout split + 50-case shadow
   set + planted-injection case; threat-model -> not needed once 6c skipped.
