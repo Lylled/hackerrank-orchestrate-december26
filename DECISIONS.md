@@ -174,3 +174,8 @@ Format: date · what · why · who decided · measured result.
   stop in the same turn is allowed so it cannot loop. It checks that an
   entry exists, not its content. .claude/hooks/log_guard.py, 6 tests. Who:
   owner approved; Claude built.
+- D6 judge setup C (owner): Haiku judges all 500 cases; Opus re-judges
+  every case Haiku fails or marks needs_review, plus a stratified random
+  sample of 30 of Haiku's other cases (spread over objectives and common
+  question templates) to measure the false-pass rate. Report the agreement
+  in evaluation.md. Estimated judging cost about $10. Who: owner.

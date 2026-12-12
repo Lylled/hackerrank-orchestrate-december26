@@ -3,6 +3,13 @@
 Status: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs owner decision.
 Keep items small. Add the eval score delta to an item when it is closed.
 
+## NEXT SESSION START HERE (handoff from session 2, 2026-12-12)
+1. Restore log.txt from the file the owner uploads, append SESSION START (the log guard hook blocks turns until log.txt grows).
+2. runs/ is gone in a fresh container: rerun dev + shadow on Haiku (~$0.35) if a baseline is needed.
+3. Build judge setup C: an Opus audit step (re-judge Haiku fails/needs_review + stratified random 30, agreement in evaluation.md). TDD, then a small dry run.
+4. Then: X2 planted-injection case, R5 rationale quality, E5 usage_report.md, Task 13 (final Sonnet run ~$30 needs a key top-up; key has ~$14 left).
+Project spend so far about $16 of $100.
+
 Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Tasks 1-11 done). Plan file is the step-level record.
 
 ## 0. Decisions needed before building
@@ -83,10 +90,10 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 ## 5d. Session 2 items (2026-12-12)
 - [x] B-A Decider citation fix A (owner chose A): get_candidates returns each pair's delivery and report IDs (`evidence`), so code-added provenance cites only records the model received (commit ec4eb73). Measured: 0 citation fails in all 12 A/B runs (baseline 2/27 dev, 4/50 shadow).
 - [x] F-S v2 (kept by owner): note rewritten so only an explicit request/brief rule justifies leaving the suggestion; a request that merely names or describes an ad is not a restriction. A/B done (numbers in DECISIONS.md): with F-S fewer retries (6.3 vs 9.0 cases) and unsupported_reason cases (2.3 vs 4.0), dev equal. Owner decides keep/revert.
-- [?] D6 Judge model for the 500-case run: A Opus (over cap), B Sonnet + Opus audit of ~30 (recommended), C Haiku + Opus on fails and 30 random. Data in DECISIONS.md (5-case comparison).
+- [x] D6 Judge setup C chosen by owner (Haiku all, Opus on fails/needs_review + stratified random 30). Was: A Opus (over cap), B Sonnet + Opus audit of ~30 (recommended), C Haiku + Opus on fails and 30 random. Data in DECISIONS.md (5-case comparison).
 - [x] D7 Other providers: researched; owner keeps Anthropic for the judge.
 - [ ] case_04: ambiguous wording ("choose the pickup ad"); worked answer kept as the label; evaluator expected to disagree. Mention in evaluation docs and interview brief, no code change.
-- [ ] E3 finish: calibration report written to docs once the judge model is chosen.
+- [ ] E3 finish: calibration write-up (Haiku 27 dev + Sonnet/Opus 5-case comparison, DECISIONS.md) and the Opus audit step for setup C.
 
 ## 6. Submission
 - [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
