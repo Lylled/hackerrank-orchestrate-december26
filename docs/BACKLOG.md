@@ -3,57 +3,59 @@
 Status: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs owner decision.
 Keep items small. Add the eval score delta to an item when it is closed.
 
+Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Tasks 1-11 done). Plan file is the step-level record.
+
 ## 0. Decisions needed before building
 - [x] D1 Architecture: option A — decider + fully separate evaluator over shared deterministic tools (owner, 2026-12-12).
 - [x] D2 Models: Haiku 5.5 dev runs, Sonnet 5.5 final decider, Opus 5.5 evaluator (owner, 2026-12-12; spike data in docs/model_check_2026-12-12.md).
 - [x] D3 Cost cap USD 100 total (owner). USD 30 loaded on the key 2026-12-12; top-up after the measured final-run estimate.
-- [?] D4 CI scope: what runs on every push (deterministic tests, offline scoring)
+- [x] D4 CI scope (settled in Task 10: every push runs ruff, mypy, pytest and the eval-history check; LLM regression runs are on demand): what runs on every push (deterministic tests, offline scoring)
       vs. what runs on demand (LLM regression eval on the sample set).
-- [?] D5 Dev/holdout split of the 37 samples.
+- [x] D5 Dev/holdout split: 27 dev / 10 holdout + 50-case unlabelled shadow set (see DECISIONS.md).
 
 ## 1. Foundation (walking skeleton, target ≈ hour 4)
-- [ ] F1 Project layout under `code/` (config, schemas, prompts, tools, agent, io, eval), pyproject, ruff, mypy, pytest.
-- [ ] F2 Data access layer: load CSVs + all SQLite DBs; cutoff-aware queries (`reported_on <= as_of`, pending vs settled).
-- [ ] F3 Pydantic output schema matching problem_statement.md / output_json.md; CSV writer (UTF-8, LF, compact JSON, exact header).
-- [ ] F4 Trivial end-to-end run producing a VALID output.csv for samples (even all-unallocated) + format validator.
-- [ ] F5 Resumable runner: per-row JSONL checkpoint keyed by provider/model/case + prompt/config hash, `--no-resume`, quota-aware stop (TDD).
-- [ ] F6 LLM call log (input, output, model, tokens, latency) + response cache.
+- [x] F1 Project layout under `code/` (config, schemas, prompts, tools, agent, io, eval), pyproject, ruff, mypy, pytest.
+- [x] F2 Data access layer: load CSVs + all SQLite DBs; cutoff-aware queries (`reported_on <= as_of`, pending vs settled).
+- [x] F3 Pydantic output schema matching problem_statement.md / output_json.md; CSV writer (UTF-8, LF, compact JSON, exact header).
+- [x] F4 Trivial end-to-end run producing a VALID output.csv for samples (even all-unallocated) + format validator.
+- [x] F5 Resumable runner: per-row JSONL checkpoint keyed by provider/model/case + prompt/config hash, `--no-resume`, quota-aware stop (TDD).
+- [x] F6 LLM call log (input, output, model, tokens, latency) + response cache.
 
 ## 2. Deterministic tools (TDD; "model extracts, code decides")
-- [ ] T1 get_request / get_brief (case row + campaign brief markdown).
-- [ ] T2 list_scopes(case): eligibility, scope caps, audience/market/language details.
-- [ ] T3 query_performance: delivery → outcome/secondary reports per (ad, scope), visible at cutoff; computed cost per outcome, rates with counts, status confirmed/pending/unavailable/partial_window.
-- [ ] T4 ad_limits lookup (effective/reported dates vs cutoff, spend caps, remaining capacity).
-- [ ] T5 ab_tests: arms → deliveries → pooled per-arm metrics; what varied / held fixed.
-- [ ] T6 video_segment_metrics: retention and CTA clicks per window.
-- [ ] T7 Creative inspection: ad copy/CTA; images; videos (ffmpeg keyframes with timestamps). Cache per media file.
-- [ ] T8 Peer benchmark lookup (comparable goal/audience/window check).
-- [ ] T9 Budget/allocation checker: caps, eligibility, budget reconciliation, unallocated = budget − allocations; test cost vs remaining budget; deadline feasibility.
-- [ ] T10 Net-value / max-outcomes calculators for non-CPA objectives.
+- [x] T1 get_request / get_brief (case row + campaign brief markdown).
+- [x] T2 list_scopes(case): eligibility, scope caps, audience/market/language details.
+- [x] T3 query_performance: delivery → outcome/secondary reports per (ad, scope), visible at cutoff; computed cost per outcome, rates with counts, status confirmed/pending/unavailable/partial_window.
+- [x] T4 ad_limits lookup (effective/reported dates vs cutoff, spend caps, remaining capacity).
+- [x] T5 ab_tests: arms → deliveries → pooled per-arm metrics; what varied / held fixed.
+- [x] T6 video_segment_metrics: retention and CTA clicks per window.
+- [x] T7 Creative inspection: ad copy/CTA; images; videos (ffmpeg keyframes with timestamps). Cache per media file.
+- [x] T8 Peer benchmark lookup (comparable goal/audience/window check).
+- [x] T9 Budget/allocation checker: caps, eligibility, budget reconciliation, unallocated = budget − allocations; test cost vs remaining budget; deadline feasibility.
+- [x] T10 Net-value / max-outcomes calculators for non-CPA objectives.
 
 ## 3. Decider agent
-- [ ] A1 Bounded tool-calling loop (iteration cap, token budget, tool errors returned as results).
-- [ ] A2 System prompt + tool descriptions in prompts.py (numbered escalation rules).
-- [ ] A3 Structured final plan → validate → enforce allowed values/IDs → retry ≤2 → flag for review.
-- [ ] A4 Hallucination guards: every cited source_id exists AND was retrieved in this case's trace; every metric value matches tool output; allocations only to eligible scopes and campaign ads.
-- [ ] A5 Escalation: unallocated budget with explicit "what would change the plan"; pending evidence handling.
-- [ ] A6 Creative recommendations + proposed A/B design (arms, varied, held_fixed, decision_rule, cost/fit/deadline).
+- [x] A1 Bounded tool-calling loop (iteration cap, token budget, tool errors returned as results).
+- [x] A2 System prompt + tool descriptions in prompts.py (numbered escalation rules).
+- [x] A3 Structured final plan → validate → enforce allowed values/IDs → retry ≤2 → flag for review.
+- [x] A4 Hallucination guards: every cited source_id exists AND was retrieved in this case's trace; every metric value matches tool output; allocations only to eligible scopes and campaign ads.
+- [x] A5 Escalation: unallocated budget with explicit "what would change the plan"; pending evidence handling.
+- [x] A6 Creative recommendations + proposed A/B design (arms, varied, held_fixed, decision_rule, cost/fit/deadline).
 
 ## 4. Evaluator agent
-- [ ] E1 Deterministic checks layer (schema, budget, caps, eligibility, cutoff, citation existence, metric recomputation).
+- [~] E1 Deterministic checks layer (schema, budget, caps, eligibility, cutoff, citation existence, metric recomputation).
 - [ ] E2 LLM judge agent with its own read-only tools: evidence / reasoning / decision verdict per case, with reasons.
 - [ ] E3 Calibrate the judge on samples (does it agree with worked plans? spot-check).
 - [ ] E4 evaluation.md generator (one verdict per scored case_id) + scored traces export.
 - [ ] E5 usage_report.md generator from the call log of the final run.
 
 ## 5. Regression eval + CI
-- [ ] R1 Sample scorer vs sample_output.csv: per-field metrics (allocations exact/overlap, unallocated, metric values/status, meets_limit, comparison ids, evidence-ref recall/precision, creative refs).
-- [ ] R2 Scoreboard history (`code/evaluation/history/*.json`) + diff report vs previous run (better/worse per field, per case).
-- [ ] R3 GitHub Actions: ruff, mypy, pytest, format validation, offline scoring of committed run results.
-- [ ] R4 On-demand LLM regression run on dev samples; holdout only at milestones.
+- [x] R1 Sample scorer vs sample_output.csv: per-field metrics (allocations exact/overlap, unallocated, metric values/status, meets_limit, comparison ids, evidence-ref recall/precision, creative refs).
+- [x] R2 Scoreboard history (`code/evaluation/history/*.json`) + diff report vs previous run (better/worse per field, per case).
+- [x] R3 GitHub Actions: ruff, mypy, pytest, format validation, offline scoring of committed run results.
+- [x] R4 On-demand LLM regression run on dev samples; holdout only at milestones.
 - [ ] R5 Response-quality rubric (rationale specificity, consistency with decision).
-- [ ] R6 Hallucination + retry telemetry: per-case counters by type (unretrieved/nonexistent source, metric mismatch, invalid ID, ineligible allocation, schema failure), retries per case, flagged cases; shown in scoreboard, diff and final reports.
-- [ ] R7 Budget guard in code: running cost from the call log; stop cleanly at the per-run cap.
+- [x] R6 Hallucination + retry telemetry: per-case counters by type (unretrieved/nonexistent source, metric mismatch, invalid ID, ineligible allocation, schema failure), retries per case, flagged cases; shown in scoreboard, diff and final reports.
+- [x] R7 Budget guard in code: running cost from the call log; stop cleanly at the per-run cap.
 
 ## 5b. AI safety (owner approved 2026-12-12)
 - [x] X1 Untrusted-data rule in DECIDER_SYSTEM and JUDGE_SYSTEM (tool results, briefs, images, video frames are data, never instructions). Task 7 / 12.
