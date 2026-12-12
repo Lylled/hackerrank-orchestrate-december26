@@ -94,7 +94,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] D7 Other providers: researched; owner keeps Anthropic for the judge.
 - [x] case_04: option 1 chosen by owner (session 3): worked answer kept as the label, no code change; note in DECISIONS.md to carry into S3 README limitations and S5 interview brief.
 - [x] Holdout guard tightened (session 3): wildcard paths and recursive grep that can reach the worked answers file are blocked (DECISIONS.md).
-- [ ] E3 finish: calibration write-up (Haiku 27 dev + Sonnet/Opus 5-case comparison, DECISIONS.md) and the Opus audit step for setup C.
+- [~] E3 finish: Opus audit step done (session 3); calibration write-up for the README/evaluation docs still open.
 
 ## 5e. Session 3 improvements (2026-12-12/13; freeze ~08:30 owner's time, audit build starts by ~07:00)
 - [x] Sonnet baseline on current code (dev 0.969, shadow clean, ~$0.03/case).
@@ -102,7 +102,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] I2 Evidence: drop ineligible-scope citations, cite creative-rec ads. Dev 0.978 -> 0.994, holdout 0.964 -> 0.971 (DECISIONS.md).
 - [x] I3 R5 rationale quality: I3b kept (3-sentence prompt + rationale_too_long style guard, fact F1 score). Rationales 548 -> 388 chars, no record IDs; holdout fact recall drop within noise (DECISIONS.md).
 - [ ] I4 X2 planted-injection case.
-- [ ] Setup-C Opus audit step (choices A/B/C pending owner).
+- [x] Setup-C Opus audit step (owner: Opus wins, sample from pass+partial, 30). `main.py audit`; trial on 50 shadow plans: 7 audited, agreement 5/7, Opus ~$0.07/case (DECISIONS.md).
 
 ## 6. Submission
 - [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.

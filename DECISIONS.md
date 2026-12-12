@@ -243,3 +243,15 @@ Format: date · what · why · who decided · measured result.
   with the unchanged I2 rationale prompt ranged 0.588-0.725 over three
   runs, so the drop is within run-to-run noise. Owner kept I3b without
   replicate runs. Who: owner; Claude built and measured.
+- Audit step for judge setup C (owner chose: Opus wins on disagreement with
+  Haiku's verdict kept in the report; random sample from Haiku's pass and
+  partial cases; sample size 30). evaluation/audit.py + `main.py audit`.
+  The sample takes objectives in turn, then question templates, so the
+  30-case max_confirmed_outcomes objective is always represented (a test
+  caught plain template round-robin missing it). Trial on the 50 shadow
+  plans of the I3b Sonnet run: Haiku $0.12 (0.0024/case), 2 Haiku fails +
+  5 random audited by Opus for $0.47 (~$0.07/case, below the $0.125
+  estimate thanks to the compact bundle); overall agreement 5/7, Opus
+  confirmed 1 of 2 Haiku fails, 0/5 false passes (95% interval 0-43%).
+  Final verdicts: pass 17, partial 32, fail 1. Projected for 500 cases:
+  about $1.2 Haiku + $3-4 Opus. Who: owner chose; Claude built.
