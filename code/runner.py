@@ -25,7 +25,8 @@ from tools import _SCHEMAS
 
 # Source files whose behaviour shapes a case result: a change to any of them invalidates the checkpoint.
 __all__ = ["config_hash", "result_from_json", "result_to_json", "run", "seal_existing", "summarize"]
-_HASHED_SOURCES = ["prompts.py", "decider.py", "guards.py", "tools.py", "calculators.py", "store.py", "schemas.py", "media.py"]
+_HASHED_SOURCES = ["prompts.py", "decider.py", "guards.py", "tools.py", "calculators.py", "store.py", "schemas.py",
+                   "media.py"]
 STOP = (BudgetExceeded, QuotaExhausted)
 
 

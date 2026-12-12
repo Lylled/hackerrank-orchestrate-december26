@@ -16,6 +16,8 @@ from store import Request
 from tools import ToolBox
 
 MAX_RETRIES = 2
+# Token budget per case (input + output + cache, all turns). I3b Sonnet runs used median 32k, max 101k.
+MAX_CASE_TOKENS = 300_000
 # Problems that make a plan reviewable but not unsafe: after the retries the plan is kept and flagged.
 SOFT = {"unsupported_reason"}
 # Style problems: retried, but if only these remain the plan is kept and not flagged (never a fallback).
@@ -66,6 +68,10 @@ def _add_usage(total: dict[str, int], message: Any) -> None:
     total["cache_read"] += getattr(u, "cache_read_input_tokens", 0) or 0
 
 
+def _tokens(usage: dict[str, int]) -> int:
+    return usage["input"] + usage["output"] + usage["cache_write"] + usage["cache_read"]
+
+
 def _one_schema_per_answer(found: list[Violation]) -> list[Violation]:
     """Telemetry counts one schema violation per rejected answer, however many fields it broke."""
     schema = [v.detail for v in found if v.type == "schema"]
@@ -93,7 +99,7 @@ def _check_answer(text: str, request: Request, box: ToolBox) -> tuple[Plan | Non
 
 
 def _settle(request: Request, box: ToolBox, acceptable: tuple[Plan, list[Violation]] | None,
-            last: list[Violation], partial: Plan | None, events: list[dict[str, Any]], turn_cap: bool
+            last: list[Violation], partial: Plan | None, events: list[dict[str, Any]], stop_reason: str
             ) -> tuple[Plan, bool]:
     """No clean plan after the retries: keep the latest draft with only soft/style problems (flagged unless they
     are all style), else the fallback plan (flagged)."""
@@ -102,11 +108,12 @@ def _settle(request: Request, box: ToolBox, acceptable: tuple[Plan, list[Violati
         events.append({"type": "kept_flagged" if flagged else "kept",
                        "reason": "only soft or style violations left after retries"})
         return finalize(acceptable[0], request, box), flagged
-    events.append({"type": "fallback", "reason": "turn cap" if turn_cap else "guard failures"})
+    events.append({"type": "fallback", "reason": stop_reason})
     return fallback(request, last, partial, box), True
 
 
-def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | None = None) -> CaseResult:
+def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | None = None,
+           max_case_tokens: int = MAX_CASE_TOKENS) -> CaseResult:
     """Run one case. toolbox is for tests and the planted-injection check; production builds a clean one."""
     start, box = time.time(), toolbox or ToolBox(request)
     messages: list[dict[str, Any]] = [
@@ -119,7 +126,7 @@ def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | N
     acceptable: tuple[Plan, list[Violation]] | None = None  # latest draft with only soft/style problems
     plan: Plan | None = None
     retries = turns = 0
-    while turns < max_turns and plan is None:
+    while turns < max_turns and plan is None and _tokens(usage) < max_case_tokens:
         message = llm.create(DECIDER_SYSTEM, messages, box.schemas(), tag=request.case_id)
         turns += 1
         _add_usage(usage, message)
@@ -145,7 +152,9 @@ def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | N
         messages.append({"role": "user", "content": DECIDER_RETRY.format(problems=problems)})
     flagged = False
     if plan is None:
-        plan, flagged = _settle(request, box, acceptable, last, partial, events, turns >= max_turns)
+        stop_reason = ("token budget" if _tokens(usage) >= max_case_tokens else
+                       "turn cap" if turns >= max_turns else "guard failures")
+        plan, flagged = _settle(request, box, acceptable, last, partial, events, stop_reason)
     return CaseResult(case_id=request.case_id, plan=plan, flagged=flagged, violations=violations, retries=retries,
                       turns=turns, trace=events, usage=usage, cost_usd=round(cost(llm.model, usage), 6),
                       seconds=round(time.time() - start, 2))

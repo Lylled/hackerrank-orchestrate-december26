@@ -171,3 +171,15 @@ def test_style_only_draft_is_kept_when_later_retries_get_worse() -> None:
     assert result.retries == 2 and result.flagged is False
     assert result.plan.rationale == LONG_RATIONALE
     assert [e["type"] for e in result.trace][-1] == "kept"
+
+
+def test_token_budget_per_case_stops_the_loop() -> None:
+    """Guideline: a token budget per input. Each scripted call uses 1,100 tokens; a 5,000 budget stops after the
+    fifth call with a flagged fallback that names the budget."""
+    import decider
+    loop = _msg([ToolUseBlock(type="tool_use", id="x", name="list_scopes", input={})], "tool_use")
+    llm = ScriptedLLM(repeat=loop)
+    result = decide(_req("case_01"), llm, max_case_tokens=5000)  # type: ignore[arg-type]
+    assert len(llm.requests) == 5 and result.flagged is True and result.plan.allocations_json == []
+    assert result.trace[-1] == {"type": "fallback", "reason": "token budget"}
+    assert decider.MAX_CASE_TOKENS == 300_000

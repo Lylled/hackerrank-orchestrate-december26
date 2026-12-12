@@ -338,3 +338,9 @@ Format: date · what · why · who decided · measured result.
   check before writing, quota/rate-limit handling. Open for the owner: no
   per-case token budget (only the 20-turn cap) and no explicit API timeout
   (SDK default). Who: owner asked; Claude built.
+- Per-case token budget (owner, session 4): MAX_CASE_TOKENS = 300,000
+  (input + output + cache, all turns of one case; I3b Sonnet runs used
+  median 32k, max 101k). Reaching it ends the loop: the latest soft/style
+  draft is kept if there is one, else a flagged fallback with reason
+  "token budget". Test RED then GREEN. API timeout left at the SDK default
+  (10 min), to be noted in the README. Who: owner chose; Claude built.
