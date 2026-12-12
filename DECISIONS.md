@@ -36,3 +36,11 @@ Format: date · what · why · who decided · measured result.
   unlabelled 50-case shadow set from the 500 scored cases for label-free
   robustness checks (no sample question opening matches any scored one). Who: owner asked,
   Claude designed.
+- AI safety additions (owner approved 2026-12-12): (1) untrusted-data rule in
+  both system prompts; (2) planted-injection regression case; (3) test that
+  holdout answers never reach prompts; (4) secret scan before packaging;
+  (5) decider progress judged by scorer/holdout/shadow set, not by evaluator
+  verdicts alone. Why: injection risk is low (read-only tools, code-enforced
+  caps, no instruction-like text found in dataset text) but creatives are
+  images the model reads; the other items protect score honesty and secrets.
+  Cost under $0.10. Who: Claude proposed, owner approved.
