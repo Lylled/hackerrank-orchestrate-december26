@@ -1,5 +1,7 @@
 # HackerRank Orchestrate · December 2026
 
+Read engineering-guidelines.md
+
 ## Start here
 
 1. Read the [problem statement](problem_statement.md) for the task. Use the published [output contract](problem_statement.md#required-output) and [tool and evaluator requirements](problem_statement.md#what-you-need-to-build) when implementing or checking a run.
