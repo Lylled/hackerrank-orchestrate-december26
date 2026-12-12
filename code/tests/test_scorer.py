@@ -93,6 +93,7 @@ def test_holdout_answers_not_in_prompts() -> None:
 
 
 def test_holdout_diff_hides_cases() -> None:
-    prev = {"fields": {"alloc_exact": 0.8}, "cases": {"case_05": {"alloc_exact": 1.0}}}
-    cur = {"fields": {"alloc_exact": 0.7}, "cases": {"case_05": {"alloc_exact": 0.0}}}
-    assert "case_05" not in diff(prev, cur, per_case=False)
+    hid = dev_holdout(SAMPLES)[1][0]  # derived, never hardcoded: the holdout guard hook blocks tool calls naming it
+    prev = {"fields": {"alloc_exact": 0.8}, "cases": {hid: {"alloc_exact": 1.0}}}
+    cur = {"fields": {"alloc_exact": 0.7}, "cases": {hid: {"alloc_exact": 0.0}}}
+    assert hid not in diff(prev, cur, per_case=False)

@@ -13,6 +13,7 @@ from typing import Any
 from config import DATA_DIR, ROOT_DIR
 from runner import result_from_json
 from schemas import Plan
+from sealing import SEALED
 from writer import plan_from_row
 
 HISTORY_DIR = ROOT_DIR / "code" / "evaluation" / "history"
@@ -76,12 +77,22 @@ def score_case(plan: Plan, expected: Plan) -> dict[str, float]:
     return s
 
 
+def _entries(run_dir: Path) -> list[dict[str, Any]]:
+    """Checkpoint entries, open ones first, then sealed (holdout) ones; the scorer reads both for aggregates."""
+    entries: list[dict[str, Any]] = []
+    for path in (run_dir / "checkpoint.jsonl", run_dir / SEALED / "checkpoint.jsonl"):
+        if path.exists():
+            entries += [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    return entries
+
+
 def load_results(run_dir: Path) -> dict[str, Any]:
-    """Latest checkpoint entry per case, restricted to the config of the newest entry."""
-    entries = [json.loads(line) for line in (run_dir / "checkpoint.jsonl").read_text(encoding="utf-8").splitlines()]
+    """Latest checkpoint entry per case, restricted to the config of the newest open entry."""
+    entries = _entries(run_dir)
     if not entries:
         return {}
-    newest = entries[-1]
+    # Entries carry a write time; legacy entries without one fall back to file order.
+    newest = max(enumerate(entries), key=lambda ie: (ie[1].get("ts", 0.0), ie[0]))[1]
     return {e["case_id"]: result_from_json(e["result"]) for e in entries
             if e["model"] == newest["model"] and e["config_hash"] == newest["config_hash"]}
 
@@ -97,8 +108,8 @@ def _git_commit() -> str:
 def summarize(run_dir: Path, split: str, case_ids: list[str], history_dir: Path | None = HISTORY_DIR,
               labelled: bool = True) -> dict[str, Any]:
     results = load_results(run_dir)
-    entries = [json.loads(line) for line in (run_dir / "checkpoint.jsonl").read_text(encoding="utf-8").splitlines()]
-    model = entries[-1]["model"] if entries else "unknown"
+    entries = _entries(run_dir)
+    model = max(entries, key=lambda e: e.get("ts", 0.0))["model"] if entries else "unknown"
     expected = expected_plans() if labelled else {}
     picked = [results[c] for c in case_ids if c in results]
     cases = {r.case_id: score_case(r.plan, expected[r.case_id]) for r in picked if r.case_id in expected}
@@ -112,8 +123,9 @@ def summarize(run_dir: Path, split: str, case_ids: list[str], history_dir: Path 
         "fields": means, "flagged": sum(r.flagged for r in picked), "retries": sum(r.retries for r in picked),
         "violations_by_type": dict(sorted(Counter(v.type for r in picked for v in r.violations).items())),
         "cost_usd": round(sum(r.cost_usd for r in picked), 4), "usage": dict(usage),
-        "seconds_mean": round(sum(r.seconds for r in picked) / len(picked), 1) if picked else 0.0,
-        "cases": cases}
+        "seconds_mean": round(sum(r.seconds for r in picked) / len(picked), 1) if picked else 0.0}
+    if split != "holdout":  # holdout history is aggregate-only: no per-case scores are ever written for it
+        summary["cases"] = cases
     if history_dir is not None:
         history_dir.mkdir(parents=True, exist_ok=True)
         stamp = summary["timestamp"].replace(":", "").replace("-", "")

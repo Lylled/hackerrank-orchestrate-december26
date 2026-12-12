@@ -11,6 +11,7 @@ from pathlib import Path
 from config import DATA_DIR, MODELS, RUNS_DIR
 from llm import LLM
 from runner import run, summarize
+from sealing import default_sealed, seal_csv
 from store import load_requests
 from writer import validate_output, write_output
 
@@ -35,6 +36,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     write_output([(r.case_id, r.plan) for r in results], Path(args.out), ids)
     problems = validate_output(Path(args.out), ids)
     print(f"Wrote {args.out}: {len(results)} rows; format problems: {problems or 'none'}")
+    if moved := seal_csv(Path(args.out), default_sealed()):
+        print(f"Moved {moved} holdout rows to the sealed folder beside {args.out}")
     return 0 if not problems else 1
 
 

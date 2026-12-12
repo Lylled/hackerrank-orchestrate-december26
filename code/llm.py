@@ -19,6 +19,7 @@ import anthropic
 from anthropic.types import Message
 
 from config import API_BASE_URL, API_KEY_ENV, PRICES
+from sealing import artifact_dir, default_sealed
 
 TRANSIENT = (anthropic.RateLimitError, anthropic.OverloadedError, anthropic.InternalServerError,
              anthropic.ServiceUnavailableError, anthropic.APIConnectionError, anthropic.APITimeoutError)
@@ -65,10 +66,12 @@ def _with_cache_breakpoint(messages: list[dict[str, Any]]) -> list[dict[str, Any
 
 class LLM:
     def __init__(self, model: str, run_dir: Path, max_usd: float, client: Any | None = None,
-                 cache_dir: Path | None = None, backoff_seconds: float = 5.0, effort: str = "medium"):
+                 cache_dir: Path | None = None, backoff_seconds: float = 5.0, effort: str = "medium",
+                 sealed: frozenset[str] | None = None):
         self.model, self.max_usd, self.effort = model, max_usd, effort
         self.run_dir, self.cache_dir, self.backoff = run_dir, cache_dir, backoff_seconds
         self.client: Any = client or anthropic.Anthropic(api_key=os.environ[API_KEY_ENV], base_url=API_BASE_URL)
+        self.sealed = default_sealed() if sealed is None else sealed
         self.spent_usd = 0.0
         self.usage = {"calls": 0, "input": 0, "output": 0, "cache_write": 0, "cache_read": 0}
         self._lock = threading.Lock()
@@ -128,7 +131,8 @@ class LLM:
         line = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "tag": tag, "model": self.model,
                 "request_sha256": key, "cached": cached, "stop_reason": message.stop_reason, "usage": usage,
                 "cost_usd": cost(self.model, usage), "seconds": round(seconds, 2), "output": output}
-        with self._lock, (self.run_dir / "calls.jsonl").open("a", encoding="utf-8") as fh:
+        log = artifact_dir(self.run_dir, tag, self.sealed) / "calls.jsonl"
+        with self._lock, log.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(line, ensure_ascii=False) + "\n")
 
     def _cache_get(self, key: str) -> Message | None:

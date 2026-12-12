@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import random
 from collections import defaultdict
+from functools import lru_cache
 
-from store import Request
+from config import DATA_DIR
+from store import Request, load_requests
 
 # Cases used in the model-choice spike; they were inspected, so they always stay in dev.
 SPIKE_CASES = ["case_01", "case_02", "case_03", "case_07", "case_12", "case_14", "case_19", "case_24", "case_32",
@@ -33,6 +35,12 @@ def dev_holdout(samples: list[Request], seed: int = 26) -> tuple[list[str], list
     holdout = sorted(c for o in sorted(pool) for c in rng.sample(pool[o], quota[o]))
     dev = sorted(r.case_id for r in samples if r.case_id not in holdout)
     return dev, holdout
+
+
+@lru_cache(maxsize=1)
+def holdout_ids() -> frozenset[str]:
+    """The holdout case IDs. Artifacts of these cases are sealed (run_dir/sealed/) and read in aggregate only."""
+    return frozenset(dev_holdout(load_requests(DATA_DIR / "sample_marketing_requests.csv"))[1])
 
 
 def shadow(scored: list[Request], n: int = 50, seed: int = 26) -> list[str]:

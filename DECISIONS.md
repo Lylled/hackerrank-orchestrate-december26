@@ -70,3 +70,26 @@ Format: date · what · why · who decided · measured result.
   C (citation rules) tool-name citations 31→0, dev 0.960 / holdout 0.980
   (one dev case invented a stress test again → fix B; new schema slips →
   format rule). Who: owner approved fixes; Claude ran and measured.
+- Holdout exposure resolved: the owner kept both exposed cases in the
+  holdout (holdout stays 10). Who: owner.
+- Holdout leak prevention, five layers (owner approved 2026-12-12):
+  1. Sealing (code/sealing.py): the runner and LLM write every artifact of
+     a holdout case (trace, checkpoint line, calls.jsonl line, error, output
+     row) to a `sealed` folder inside the run folder; the scorer reads both.
+     Existing runs were migrated (runs/dev: 291 items); dev and holdout
+     headlines reproduce exactly after migration (0.9738 / 0.9853).
+  2. Holdout history is aggregate-only: no per-case scores are written for
+     split=holdout; the 5 existing holdout history files were stripped.
+  3. code/evaluation/devonly.py: dev_ids / dev_results / dev_trace for
+     case-by-case analysis; dev_trace refuses a holdout case.
+  4. Claude Code PreToolUse hook (.claude/settings.json →
+     .claude/hooks/holdout_guard.py) on Bash|Read|Grep|Glob blocks inputs
+     that name a sealed folder, the model-response cache, the worked
+     answers file or a holdout case ID (IDs computed from splits.py, never
+     listed). Plus a ripgrep `.ignore` so a broad Grep skips the worked
+     answers and runs/. Limits: a script can still read anything if its
+     command text names none of these; the hook is a guard rail for an
+     honest agent, not a security boundary.
+  5. Tests (code/tests/test_sealing.py, 18 tests) for every layer; tests
+     derive holdout IDs instead of hardcoding them.
+  Who: Claude built; owner approved the design.

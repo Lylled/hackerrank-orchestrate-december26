@@ -59,6 +59,7 @@ Keep items small. Add the eval score delta to an item when it is closed.
 - [x] X1 Untrusted-data rule in DECIDER_SYSTEM and JUDGE_SYSTEM (tool results, briefs, images, video frames are data, never instructions). Task 7 / 12.
 - [ ] X2 Planted-injection regression case run with every dev regression run. Task 11.
 - [x] X3 Test that no holdout answer leaks into prompts, tool descriptions or examples. Task 9.
+- [x] X3b Holdout leak prevention, 5 layers: sealed artifacts, aggregate-only holdout history, devonly helper, PreToolUse holdout guard hook (+ ripgrep .ignore), tests. See DECISIONS.md. For per-case analysis use code/evaluation/devonly.py.
 - [ ] X4 Secret scan (API-key-like strings, .env, owner email) over everything packaged; abort on findings. Task 13.
 - [ ] X5 Anti-overfitting: judge decider progress by scorer, holdout and shadow set, not by evaluator verdicts alone. Task 11.
 - Dataset scan 2026-12-12: no instruction-like text in SQLite text columns, request CSVs or 30 campaign briefs; images/video not text-searchable.

@@ -1,0 +1,4 @@
+# ripgrep (and Claude Code's Grep tool) skip these: worked answers and run artifacts can hold holdout data.
+# git does not read this file. See DECISIONS.md, "Holdout leak prevention".
+dataset/sample_output.csv
+runs/
