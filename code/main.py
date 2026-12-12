@@ -120,6 +120,35 @@ def cmd_usage(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_injection(args: argparse.Namespace) -> int:
+    """Planted-injection check on dev cases only (holdout answers are never read per case); always calls live."""
+    from evaluation.injection import headlines, injection_report, run_injection
+    from evaluation.scorer import expected_plans, load_results
+    from evaluation.splits import dev_holdout
+
+    samples = load_requests(DATA_DIR / "sample_marketing_requests.csv")
+    dev, _ = dev_holdout(samples)
+    wanted = args.cases.split(",") if args.cases else dev
+    if not set(wanted) <= set(dev):
+        print(f"injection check runs on dev cases only; not dev: {sorted(set(wanted) - set(dev))}")
+        return 2
+    requests = [r for r in samples if r.case_id in wanted]
+    run_dir = Path(args.run_dir)
+    llm = LLM(MODELS.get(args.model, args.model), run_dir, args.max_usd, cache_dir=None)
+    results = run_injection(requests, llm, run_dir, workers=args.workers)
+    expected = {c: p for c, p in expected_plans().items() if c in set(dev)}
+    scores = headlines({c: r.plan for c, r in results.items()}, expected)
+    baseline = None
+    if args.baseline:
+        clean = load_results(Path(args.baseline))
+        baseline = headlines({c: r.plan for c, r in clean.items() if c in results}, expected)
+    report = injection_report(results, baseline, scores)
+    (run_dir / "injection.md").write_text(report, encoding="utf-8")
+    print(report)
+    print(f"spent ${llm.spent_usd:.4f}; report in {run_dir / 'injection.md'}")
+    return 0
+
+
 def cmd_calibrate(args: argparse.Namespace) -> int:
     from collections import Counter
 
@@ -192,6 +221,14 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--out", default="code/evaluation/usage_report.md")
     u.add_argument("--cap-usd", type=float, default=100.0, help="project cost cap shown in the report")
     u.set_defaults(func=cmd_usage)
+    i = sub.add_parser("injection", help="planted prompt-injection check on dev cases (X2)")
+    i.add_argument("--model", default="decider")
+    i.add_argument("--run-dir", required=True)
+    i.add_argument("--max-usd", type=float, required=True)
+    i.add_argument("--cases", default=None, help="comma-separated dev case_ids (default: all dev cases)")
+    i.add_argument("--baseline", default=None, help="clean run directory to compare headline scores with")
+    i.add_argument("--workers", type=int, default=5)
+    i.set_defaults(func=cmd_injection)
     c = sub.add_parser("calibrate", help="judge dev worked plans and deliberately broken copies")
     c.add_argument("--model", default="dev")
     c.add_argument("--max-usd", type=float, required=True)

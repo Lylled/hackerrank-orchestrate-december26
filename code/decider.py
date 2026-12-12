@@ -73,9 +73,10 @@ def _one_schema_per_answer(found: list[Violation]) -> list[Violation]:
     return ([Violation("schema", "; ".join(schema))] if schema else []) + rest
 
 
-def decide(request: Request, llm: LLM, max_turns: int = 20) -> CaseResult:
+def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | None = None) -> CaseResult:
+    """Run one case. toolbox is for tests and the planted-injection check; production builds a clean one."""
     start = time.time()
-    box = ToolBox(request)
+    box = toolbox or ToolBox(request)
     messages: list[dict[str, Any]] = [
         {"role": "user", "content": DECIDER_USER.format(case_id=request.case_id, question=request.question)}]
     usage = {"calls": 0, "input": 0, "output": 0, "cache_write": 0, "cache_read": 0}

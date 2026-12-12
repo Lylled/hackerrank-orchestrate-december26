@@ -277,7 +277,10 @@ def fallback(request: Request, violations: list[Violation], partial: Plan | None
         v.type in ("invalid_allocation", "metric_mismatch") for v in violations)
     allocations = partial.allocations_json if keep and partial is not None else []
     types = sorted({v.type for v in violations}) or ["no valid plan produced"]
+    known = known_ids(request)
     detail = "; ".join(v.detail for v in violations[:3]) or "the agent did not return a usable plan"
+    # Never repeat a made-up ID into the output (it may come from untrusted text or the model's own invention).
+    detail = ID_PATTERN.sub(lambda m: m.group(0) if m.group(0) in known else "an unknown record", detail)
     rationale = (f"Flagged for review: {', '.join(types)}. {detail}. Budget left unallocated until a reviewer "
                  "confirms which eligible ad and scope have a confirmed primary result and a secondary metric "
                  "within the limit.")
