@@ -77,8 +77,11 @@ def score_case(plan: Plan, expected: Plan) -> dict[str, float]:
     s["evidence_precision"] = _ratio(len(eref & gref), len(gref), 0.0 if eref else 1.0)
     s["creative_presence_agree"] = float(bool(plan.creative_recommendations_json) ==
                                          bool(expected.creative_recommendations_json))
-    want = _numbers(expected.rationale)
-    s["rationale_fact_recall"] = _ratio(len(want & _numbers(plan.rationale)), len(want))
+    want, said = _numbers(expected.rationale), _numbers(plan.rationale)
+    recall, precision = _ratio(len(want & said), len(want)), _ratio(len(want & said), len(said))
+    s["rationale_fact_recall"] = recall
+    # F1 rewards the deciding numbers and penalises number dumps; recall alone rises with length.
+    s["rationale_fact_f1"] = 2 * recall * precision / (recall + precision) if recall + precision else 0.0
     return s
 
 

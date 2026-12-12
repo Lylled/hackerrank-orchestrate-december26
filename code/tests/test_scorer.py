@@ -147,3 +147,12 @@ def test_rationale_style_telemetry(tmp_path: Path) -> None:
     assert summary["rationale_ids"] == 1 and summary["rationale_tool_names"] == 1
     assert summary["rationale_chars_median"] > 0
     assert "| v:rationale_ids |" in diff({}, summary)
+
+
+def test_rationale_fact_f1_penalises_number_dumps() -> None:
+    expected = expected_plans()["case_21"]
+    assert score_case(expected, expected)["rationale_fact_f1"] == 1.0
+    dump = expected.model_copy(update={"rationale": expected.rationale + " Also 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12."})
+    scores = score_case(dump, expected)
+    assert scores["rationale_fact_recall"] == 1.0 and scores["rationale_fact_f1"] < 0.8
+    assert "rationale_fact_f1" not in ACCURACY_FIELDS

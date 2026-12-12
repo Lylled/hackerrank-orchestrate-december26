@@ -10,6 +10,7 @@ suggested allocation without a reason from the closed list that the data confirm
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -54,8 +55,24 @@ def check(plan_json: dict[str, Any], request: Request, toolbox: ToolBox) -> tupl
         return None, [Violation("schema", f"{'.'.join(map(str, e['loc']))}: {e['msg']}") for e in exc.errors()]
     violations = [*short, *check_ids(plan, request, toolbox.retrieved_ids), *check_metrics(plan, request, toolbox),
                   *check_allocations(plan, toolbox), *check_test_costs(plan, request),
-                  *check_deviations(plan, deviations, request, toolbox)]
+                  *check_deviations(plan, deviations, request, toolbox), *check_rationale_length(plan.rationale)]
     return plan, violations
+
+
+# Anchored to the worked answers (median 3 sentences, longest 249 characters) with headroom for multi-part requests.
+MAX_RATIONALE_SENTENCES = 4
+MAX_RATIONALE_CHARS = 450
+
+
+def check_rationale_length(rationale: str) -> list[Violation]:
+    """Style rule: the rationale is a brief client-facing answer. Sentences end at . ! or ? followed by a space."""
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", rationale.strip()) if s]
+    if len(sentences) <= MAX_RATIONALE_SENTENCES and len(rationale) <= MAX_RATIONALE_CHARS:
+        return []
+    return [Violation("rationale_too_long",
+                      f"rationale has {len(sentences)} sentences and {len(rationale)} characters; keep it to at most "
+                      f"3 sentences: the decision with its deciding numbers, how it fits the budget and limit, and "
+                      f"what would change any unallocated part")]
 
 
 def _structured_ids(plan: Plan) -> list[str]:

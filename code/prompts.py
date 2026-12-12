@@ -127,11 +127,10 @@ evidence_refs_json: [{"source_id": "secondary-report_90001", "detail": "what it 
   each creative recommendation.
 deviations_from_suggestion: [] when you follow the suggestion, else [{"ad_variant_id": "ad_90001", "scope_id":
   "scope_90001", "reason": "request_rule", "quote": "..."}] (one entry per changed ad x scope; not part of the output).
-rationale: a brief answer the client can read on its own: start with the decision, then how it meets the objective,
-  budget and secondary limit, with the deciding numbers (cost or value per outcome, the confirmed rate against the
-  limit, key counts and dates). If budget stays unallocated, say what evidence would change that. Answer every part
-  the request asks. Name ads by ID and markets by name; record IDs (scopes, reports, deliveries, tests) belong in
-  evidence_refs_json, and tool names never appear. Leave out checks that found nothing unless the request asks."""
+rationale: at most 3 sentences for the client: the decision with its deciding numbers, how it fits the budget and
+  secondary limit, and what would change any unallocated part. Name ads by ID and markets by name; record IDs
+  (scopes, reports, deliveries, tests) belong in evidence_refs_json, and tool names never appear. Code checks the
+  length (at most 4 sentences and 450 characters)."""
 
 DECIDER_USER = "Case {case_id}. Investigate with your tools, then answer this request:\n{question}"
 

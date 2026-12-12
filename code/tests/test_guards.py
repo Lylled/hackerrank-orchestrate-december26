@@ -240,3 +240,23 @@ def test_finalize_skips_ad_the_model_never_retrieved() -> None:
     bare = ToolBox(_req("case_01"))
     bare.call("list_scopes", {})
     assert ad not in {e.source_id for e in finalize(plan, _req("case_01"), bare).evidence_refs_json}
+
+
+LONG_RATIONALE = ("Fund ad_13 in Seattle. It costs $3.10 per order. The uninstall rate is 4%. The limit is 14%. "
+                  "Boston is closed. Nothing else qualifies.")
+
+
+def test_long_rationale_is_a_style_violation() -> None:
+    data = _sample_json("case_01")
+    data["rationale"] = LONG_RATIONALE
+    assert "rationale_too_long" in _types(check(data, _req("case_01"), _box("case_01"))[1])
+    data["rationale"] = "x" * 451
+    assert "rationale_too_long" in _types(check(data, _req("case_01"), _box("case_01"))[1])
+
+
+def test_worked_rationales_are_not_too_long() -> None:
+    """Calibration over every worked answer (counts only): none breaks the length rule."""
+    from evaluation.scorer import expected_plans
+    from guards import check_rationale_length
+    plans = expected_plans().values()
+    assert len(plans) == 37 and sum(bool(check_rationale_length(p.rationale)) for p in plans) == 0
