@@ -26,3 +26,8 @@ Format: date · what · why · who decided · measured result.
   plan has none; Sonnet invented one comparison ID ("none_available").
   Spend ~$2.20. Details: docs/model_check_2026-12-12.md. Who ran: Claude.
   Model choice pending owner decision.
+- Model routing (owner approved): Haiku 5.5 for development/regression runs;
+  Sonnet 5.5 as the decider for the final 500-case run; Opus 5.5 as the
+  evaluator (different, stronger model than the decider). Why: spike showed
+  equal allocations across models, richer judgment on Sonnet/Opus, and Opus as
+  decider would consume most of the USD 100 cap. Who: owner.

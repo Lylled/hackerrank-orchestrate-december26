@@ -5,8 +5,8 @@ Keep items small. Add the eval score delta to an item when it is closed.
 
 ## 0. Decisions needed before building
 - [x] D1 Architecture: option A — decider + fully separate evaluator over shared deterministic tools (owner, 2026-12-12).
-- [?] D2 Models per agent (key decided: existing Anthropic key; owner tops it up after the estimate is agreed).
-- [?] D3 API cost cap for development and for the final 500-case run + evaluator. → then REMIND OWNER TO LOAD MONEY ON THE KEY.
+- [x] D2 Models: Haiku 5.5 dev runs, Sonnet 5.5 final decider, Opus 5.5 evaluator (owner, 2026-12-12; spike data in docs/model_check_2026-12-12.md).
+- [x] D3 Cost cap USD 100 total (owner). USD 30 loaded on the key 2026-12-12; top-up after the measured final-run estimate.
 - [?] D4 CI scope: what runs on every push (deterministic tests, offline scoring)
       vs. what runs on demand (LLM regression eval on the sample set).
 - [?] D5 Dev/holdout split of the 37 samples.
