@@ -18,6 +18,8 @@ from tools import ToolBox
 MAX_RETRIES = 2
 # Problems that make a plan reviewable but not unsafe: after the retries the plan is kept and flagged.
 SOFT = {"unsupported_reason"}
+# Style problems: retried, but if only these remain the plan is kept and not flagged (never a fallback).
+STYLE = {"rationale_too_long"}
 
 
 @dataclass
@@ -71,9 +73,10 @@ def _one_schema_per_answer(found: list[Violation]) -> list[Violation]:
     return ([Violation("schema", "; ".join(schema))] if schema else []) + rest
 
 
-def decide(request: Request, llm: LLM, max_turns: int = 20) -> CaseResult:
+def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | None = None) -> CaseResult:
+    """Run one case. toolbox is for tests and the planted-injection check; production builds a clean one."""
     start = time.time()
-    box = ToolBox(request)
+    box = toolbox or ToolBox(request)
     messages: list[dict[str, Any]] = [
         {"role": "user", "content": DECIDER_USER.format(case_id=request.case_id, question=request.question)}]
     usage = {"calls": 0, "input": 0, "output": 0, "cache_write": 0, "cache_read": 0}
@@ -117,10 +120,11 @@ def decide(request: Request, llm: LLM, max_turns: int = 20) -> CaseResult:
         problems = "\n".join(f"- {v.type}: {v.detail}" for v in last)
         messages.append({"role": "user", "content": DECIDER_RETRY.format(problems=problems)})
 
-    flagged = plan is None
-    if plan is None and partial is not None and last and all(v.type in SOFT for v in last):
+    flagged = plan is None and not (last and all(v.type in STYLE for v in last))
+    if plan is None and partial is not None and last and all(v.type in SOFT | STYLE for v in last):
         plan = finalize(partial, request, box)
-        events.append({"type": "kept_flagged", "reason": "only soft violations left after retries"})
+        events.append({"type": "kept_flagged" if flagged else "kept",
+                       "reason": "only soft or style violations left after retries"})
     elif plan is None:
         plan = fallback(request, last, partial, box)
         events.append({"type": "fallback", "reason": "turn cap" if turns >= max_turns else "guard failures"})

@@ -146,3 +146,14 @@ def test_tool_call_in_a_non_tool_use_stop_is_answered_with_a_tool_result() -> No
     sent = llm.requests[2]["messages"][-1]["content"]
     assert isinstance(sent, list) and sent[0]["type"] == "tool_result" and sent[0]["tool_use_id"] == "t9"
     assert result.plan is not None
+
+
+def test_long_rationale_is_retried_then_kept_unflagged() -> None:
+    from test_guards import LONG_RATIONALE
+    plan = _sample_json("case_01")
+    plan["rationale"] = LONG_RATIONALE
+    llm = ScriptedLLM([_retrieve_all("case_01")], repeat=_answer(plan))
+    result = decide(_req("case_01"), llm)  # type: ignore[arg-type]
+    assert result.retries == 2 and result.flagged is False
+    assert {v.type for v in result.violations} == {"rationale_too_long"}
+    assert result.plan.rationale == LONG_RATIONALE

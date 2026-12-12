@@ -1,0 +1,19 @@
+{
+  "model": "claude-sonnet-5-5",
+  "requests": "../dataset/sample_marketing_requests.csv",
+  "cases": 37,
+  "flagged": 0,
+  "retries": 0,
+  "cases_with_retry": 0,
+  "violations_by_type": {},
+  "turns": 116,
+  "usage": {
+    "calls": 116,
+    "input": 306,
+    "output": 51626,
+    "cache_write": 299431,
+    "cache_read": 807946
+  },
+  "spent_usd_this_session": 1.3462,
+  "seconds": 70.7
+}

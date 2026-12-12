@@ -10,6 +10,7 @@ suggested allocation without a reason from the closed list that the data confirm
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -54,8 +55,24 @@ def check(plan_json: dict[str, Any], request: Request, toolbox: ToolBox) -> tupl
         return None, [Violation("schema", f"{'.'.join(map(str, e['loc']))}: {e['msg']}") for e in exc.errors()]
     violations = [*short, *check_ids(plan, request, toolbox.retrieved_ids), *check_metrics(plan, request, toolbox),
                   *check_allocations(plan, toolbox), *check_test_costs(plan, request),
-                  *check_deviations(plan, deviations, request, toolbox)]
+                  *check_deviations(plan, deviations, request, toolbox), *check_rationale_length(plan.rationale)]
     return plan, violations
+
+
+# Anchored to the worked answers (median 3 sentences, longest 249 characters) with headroom for multi-part requests.
+MAX_RATIONALE_SENTENCES = 4
+MAX_RATIONALE_CHARS = 450
+
+
+def check_rationale_length(rationale: str) -> list[Violation]:
+    """Style rule: the rationale is a brief client-facing answer. Sentences end at . ! or ? followed by a space."""
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", rationale.strip()) if s]
+    if len(sentences) <= MAX_RATIONALE_SENTENCES and len(rationale) <= MAX_RATIONALE_CHARS:
+        return []
+    return [Violation("rationale_too_long",
+                      f"rationale has {len(sentences)} sentences and {len(rationale)} characters; keep it to at most "
+                      f"3 sentences: the decision with its deciding numbers, how it fits the budget and limit, and "
+                      f"what would change any unallocated part")]
 
 
 def _structured_ids(plan: Plan) -> list[str]:
@@ -166,7 +183,9 @@ def check_test_costs(plan: Plan, request: Request) -> list[Violation]:
 
 def finalize(plan: Plan, request: Request, toolbox: ToolBox | None = None) -> Plan:
     """Code-owned fields: unallocated budget and the test-budget fields derived from it; with a toolbox also the
-    decision metrics (every client pair in an eligible scope) and the provenance of those metrics in the evidence."""
+    decision metrics (every client pair in an eligible scope) and the provenance of those metrics in the evidence,
+    the ad behind each creative recommendation, and no citations of ineligible scopes (the rationale explains those;
+    worked answers never cite them)."""
     available = round(request.budget_usd - _allocated(plan), 2)
     comparisons = []
     for comp in plan.comparisons_json:
@@ -179,9 +198,18 @@ def finalize(plan: Plan, request: Request, toolbox: ToolBox | None = None) -> Pl
     if toolbox is not None:
         metrics = computed_metrics(request, toolbox)
         update["decision_metrics_json"] = metrics
-        update["evidence_refs_json"] = _merge_refs(plan.evidence_refs_json,
-                                                   provenance_refs(plan, request, toolbox, metrics))
+        merged = _merge_refs(plan.evidence_refs_json, provenance_refs(plan, request, toolbox, metrics)
+                             + creative_ad_refs(plan, toolbox))
+        ineligible = {s["scope_id"] for s in toolbox.store.scopes() if not s["eligible"]}
+        update["evidence_refs_json"] = [r for r in merged if r.source_id not in ineligible]
     return plan.model_copy(update=update)
+
+
+def creative_ad_refs(plan: Plan, toolbox: ToolBox) -> list[EvidenceRef]:
+    """The ad record behind each creative recommendation, only if the model retrieved it in this case."""
+    ads = dict.fromkeys(c.ad_variant_id for c in plan.creative_recommendations_json)
+    return [EvidenceRef(source_id=ad, detail=f"{ad}: the creative the recommendation changes")
+            for ad in ads if ad in toolbox.retrieved_ids]
 
 
 def _merge_refs(model_refs: list[EvidenceRef], code_refs: list[EvidenceRef]) -> list[EvidenceRef]:
@@ -249,7 +277,10 @@ def fallback(request: Request, violations: list[Violation], partial: Plan | None
         v.type in ("invalid_allocation", "metric_mismatch") for v in violations)
     allocations = partial.allocations_json if keep and partial is not None else []
     types = sorted({v.type for v in violations}) or ["no valid plan produced"]
+    known = known_ids(request)
     detail = "; ".join(v.detail for v in violations[:3]) or "the agent did not return a usable plan"
+    # Never repeat a made-up ID into the output (it may come from untrusted text or the model's own invention).
+    detail = ID_PATTERN.sub(lambda m: m.group(0) if m.group(0) in known else "an unknown record", detail)
     rationale = (f"Flagged for review: {', '.join(types)}. {detail}. Budget left unallocated until a reviewer "
                  "confirms which eligible ad and scope have a confirmed primary result and a secondary metric "
                  "within the limit.")

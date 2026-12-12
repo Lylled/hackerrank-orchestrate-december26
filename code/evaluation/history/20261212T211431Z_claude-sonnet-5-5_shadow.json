@@ -1,0 +1,27 @@
+{
+ "timestamp": "2026-12-12T21:14:31Z",
+ "commit": "aa720f5",
+ "model": "claude-sonnet-5-5",
+ "split": "shadow",
+ "run_dir": "../runs/sonnet_i2_shadow",
+ "n_cases": 50,
+ "missing": 0,
+ "headline": null,
+ "fields": {},
+ "flagged": 0,
+ "retries": 1,
+ "violations_by_type": {
+  "unsupported_reason": 1
+ },
+ "cost_usd": 1.4984,
+ "usage": {
+  "calls": 166,
+  "input": 434,
+  "output": 67891,
+  "cache_write": 282467,
+  "cache_read": 1125060
+ },
+ "seconds_mean": 9.2,
+ "tests_without_creative": 0,
+ "cases": {}
+}

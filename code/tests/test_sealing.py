@@ -190,3 +190,36 @@ def test_hook_blocks_git_history_contents(command: str) -> None:
 ])
 def test_hook_allows_git_without_history_contents(command: str) -> None:
     assert _hook({"tool_name": "Bash", "tool_input": {"command": command}}).returncode == 0
+
+
+# Indirect reads of the worked answers file: a wildcard that can match it, or a recursive grep over a folder that
+# holds it. The guard is a tripwire, not a sandbox: code that builds the name at run time can still get past it.
+@pytest.mark.parametrize("payload", [
+    {"tool_name": "Bash",
+     "tool_input": {"command": "python -c \"import glob; print(glob.glob('dataset/*sample*.csv'))\""}},
+    {"tool_name": "Bash", "tool_input": {"command": "cat dataset/*.csv | head"}},
+    {"tool_name": "Bash", "tool_input": {"command": "head -3 dataset/sample_out*"}},
+    {"tool_name": "Bash", "tool_input": {"command": "grep -rn case_ dataset/"}},
+    {"tool_name": "Bash", "tool_input": {"command": "grep -R rationale ."}},
+    {"tool_name": "Bash", "tool_input": {"command": "grep -r rationale"}},
+    {"tool_name": "Bash", "tool_input": {"command": "cd code && grep --recursive -n x .."}},
+    {"tool_name": "Glob", "tool_input": {"pattern": "dataset/*.csv"}},
+])
+def test_hook_blocks_indirect_answer_reads(payload: dict[str, Any]) -> None:
+    result = _hook(payload)
+    assert result.returncode == 2 and "worked answers" in result.stderr
+
+
+@pytest.mark.parametrize("command", [
+    "ls code/tests/*.py",
+    "ls code/evaluation/experiments/2026-12-12_session2/*",
+    "python main.py score --run x | grep -v '^\\s*$'",
+    "grep -E 'a?b' notes.txt",
+    "grep -rn def code/",
+    "grep -n x dataset/sample_marketing_requests.csv",
+    "ls dataset",
+    "python -c \"print(2*3)\"",
+    "git commit -q -m \"**Why:** fix\"",
+])
+def test_hook_allows_targeted_reads(command: str) -> None:
+    assert _hook({"tool_name": "Bash", "tool_input": {"command": command}}).returncode == 0

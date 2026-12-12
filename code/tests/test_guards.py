@@ -203,3 +203,60 @@ def test_null_test_budget_fields_are_left_to_code() -> None:
     final = finalize(plan, _req("case_636"))
     fixed = next(c for c in final.comparisons_json if c.status == "proposed")
     assert isinstance((fixed.model_extra or {})["fits_budget"], bool)
+
+
+def _ineligible_scope(case_id: str) -> str:
+    return next(s["scope_id"] for s in _box(case_id).store.scopes() if not s["eligible"])
+
+
+def test_finalize_drops_ineligible_scope_citations() -> None:
+    """Worked answers never cite ineligible scopes (0 of 48 dev scope citations); the rationale explains them."""
+    data = _sample_json("case_04")
+    ineligible = _ineligible_scope("case_04")
+    data["evidence_refs_json"].append({"source_id": ineligible, "detail": "excluded: not eligible"})
+    plan, _ = check(data, _req("case_04"), _box("case_04"))
+    assert plan is not None
+    refs = {e.source_id for e in finalize(plan, _req("case_04"), _box("case_04")).evidence_refs_json}
+    assert ineligible not in refs
+    assert {a.scope.scope_id for a in plan.allocations_json} <= refs
+
+
+def test_finalize_cites_ad_of_creative_recommendation_when_retrieved() -> None:
+    data = _sample_json("case_01")
+    ad = data["creative_recommendations_json"][0]["ad_variant_id"]
+    data["evidence_refs_json"] = [r for r in data["evidence_refs_json"] if r["source_id"] != ad]
+    plan, _ = check(data, _req("case_01"), _box("case_01"))
+    assert plan is not None
+    refs = [e.source_id for e in finalize(plan, _req("case_01"), _box("case_01")).evidence_refs_json]
+    assert refs.count(ad) == 1
+
+
+def test_finalize_skips_ad_the_model_never_retrieved() -> None:
+    data = _sample_json("case_01")
+    ad = data["creative_recommendations_json"][0]["ad_variant_id"]
+    data["evidence_refs_json"] = [r for r in data["evidence_refs_json"] if r["source_id"] != ad]
+    plan, _ = check(data, _req("case_01"), _box("case_01"))
+    assert plan is not None
+    bare = ToolBox(_req("case_01"))
+    bare.call("list_scopes", {})
+    assert ad not in {e.source_id for e in finalize(plan, _req("case_01"), bare).evidence_refs_json}
+
+
+LONG_RATIONALE = ("Fund ad_13 in Seattle. It costs $3.10 per order. The uninstall rate is 4%. The limit is 14%. "
+                  "Boston is closed. Nothing else qualifies.")
+
+
+def test_long_rationale_is_a_style_violation() -> None:
+    data = _sample_json("case_01")
+    data["rationale"] = LONG_RATIONALE
+    assert "rationale_too_long" in _types(check(data, _req("case_01"), _box("case_01"))[1])
+    data["rationale"] = "x" * 451
+    assert "rationale_too_long" in _types(check(data, _req("case_01"), _box("case_01"))[1])
+
+
+def test_worked_rationales_are_not_too_long() -> None:
+    """Calibration over every worked answer (counts only): none breaks the length rule."""
+    from evaluation.scorer import expected_plans
+    from guards import check_rationale_length
+    plans = expected_plans().values()
+    assert len(plans) == 37 and sum(bool(check_rationale_length(p.rationale)) for p in plans) == 0

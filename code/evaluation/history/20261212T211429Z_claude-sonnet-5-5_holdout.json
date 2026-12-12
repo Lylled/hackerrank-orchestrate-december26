@@ -1,0 +1,38 @@
+{
+ "timestamp": "2026-12-12T21:14:29Z",
+ "commit": "aa720f5",
+ "model": "claude-sonnet-5-5",
+ "split": "holdout",
+ "run_dir": "../runs/sonnet_i2_dev",
+ "n_cases": 10,
+ "missing": 0,
+ "headline": 0.9707,
+ "fields": {
+  "alloc_amount_error_usd": 6.5,
+  "alloc_exact": 0.9,
+  "alloc_pair_jaccard": 0.9,
+  "comparison_match": 1.0,
+  "creative_presence_agree": 1.0,
+  "evidence_precision": 0.9958,
+  "evidence_recall": 0.9524,
+  "meets_limit_acc": 1.0,
+  "metric_pair_recall": 1.0,
+  "metric_status_acc": 1.0,
+  "metric_value_acc": 1.0,
+  "test_proposed_agree": 1.0,
+  "unallocated_match": 0.9
+ },
+ "flagged": 0,
+ "retries": 0,
+ "violations_by_type": {},
+ "cost_usd": 0.3316,
+ "usage": {
+  "calls": 30,
+  "input": 80,
+  "output": 12405,
+  "cache_write": 74706,
+  "cache_read": 206364
+ },
+ "seconds_mean": 8.1,
+ "tests_without_creative": 0
+}

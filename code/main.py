@@ -78,6 +78,77 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     return 0 if len(verdicts) == len(requests) else 1
 
 
+def cmd_audit(args: argparse.Namespace) -> int:
+    """Judge setup C: Opus re-judges Haiku's fail/needs_review cases plus a stratified random sample; final report."""
+    from evaluation.audit import agreement, merge, select_audit
+    from evaluation.main import evaluate_run, load_verdicts, write_report
+
+    requests = load_requests(Path(args.requests))
+    if args.cases:
+        requests = [r for r in requests if r.case_id in set(args.cases.split(","))]
+    run_dir, model = Path(args.run), MODELS.get(args.model, args.model)
+    sealed = default_sealed()
+    haiku = load_verdicts(run_dir / f"eval_{args.first}")
+    missing = [r.case_id for r in requests if r.case_id not in haiku]
+    if missing:
+        print(f"{len(missing)} cases have no {args.first} verdict yet (first: {missing[0]}); run evaluate first.")
+        return 1
+    escalated, sample = select_audit(haiku, requests, sample=args.sample)
+    picked = set(escalated) | set(sample)
+    eval_dir = run_dir / f"eval_{args.model}_audit"
+    llm = LLM(model, eval_dir, args.max_usd, cache_dir=None if args.no_cache else RUNS_DIR / "llm_cache",
+              sealed=sealed)
+    opus = evaluate_run(run_dir, [r for r in requests if r.case_id in picked], llm, eval_dir, sealed,
+                        workers=args.workers)
+    final, source = merge(haiku, opus)
+    stats = agreement(haiku, opus, escalated, sample)
+    out = Path(args.out) if args.out else eval_dir / "evaluation.md"
+    write_report(final, out, sealed, title=f"{run_dir.name}, judges {args.first} + {model} audit", source=source,
+                 audit=stats)
+    print(f"audited {len(opus)}/{len(picked)} ({len(escalated)} escalated, {len(sample)} random); "
+          f"spent ${llm.spent_usd:.4f}; wrote {out}")
+    return 0 if len(opus) == len(picked) else 1
+
+
+def cmd_usage(args: argparse.Namespace) -> int:
+    from evaluation.usage import usage_report
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(usage_report(Path(args.run), cap_usd=args.cap_usd), encoding="utf-8")
+    print(f"wrote {out}")
+    return 0
+
+
+def cmd_injection(args: argparse.Namespace) -> int:
+    """Planted-injection check on dev cases only (holdout answers are never read per case); always calls live."""
+    from evaluation.injection import headlines, injection_report, run_injection
+    from evaluation.scorer import expected_plans, load_results
+    from evaluation.splits import dev_holdout
+
+    samples = load_requests(DATA_DIR / "sample_marketing_requests.csv")
+    dev, _ = dev_holdout(samples)
+    wanted = args.cases.split(",") if args.cases else dev
+    if not set(wanted) <= set(dev):
+        print(f"injection check runs on dev cases only; not dev: {sorted(set(wanted) - set(dev))}")
+        return 2
+    requests = [r for r in samples if r.case_id in wanted]
+    run_dir = Path(args.run_dir)
+    llm = LLM(MODELS.get(args.model, args.model), run_dir, args.max_usd, cache_dir=None)
+    results = run_injection(requests, llm, run_dir, workers=args.workers)
+    expected = {c: p for c, p in expected_plans().items() if c in set(dev)}
+    scores = headlines({c: r.plan for c, r in results.items()}, expected)
+    baseline = None
+    if args.baseline:
+        clean = load_results(Path(args.baseline))
+        baseline = headlines({c: r.plan for c, r in clean.items() if c in results}, expected)
+    report = injection_report(results, baseline, scores)
+    (run_dir / "injection.md").write_text(report, encoding="utf-8")
+    print(report)
+    print(f"spent ${llm.spent_usd:.4f}; report in {run_dir / 'injection.md'}")
+    return 0
+
+
 def cmd_calibrate(args: argparse.Namespace) -> int:
     from collections import Counter
 
@@ -133,6 +204,31 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--no-resume", action="store_true")
     e.add_argument("--no-cache", action="store_true")
     e.set_defaults(func=cmd_evaluate)
+    a = sub.add_parser("audit", help="Opus re-judges the first judge's fails plus a random sample; final report")
+    a.add_argument("--run", required=True, help="decider run directory with eval_<first>/ verdicts")
+    a.add_argument("--requests", required=True)
+    a.add_argument("--first", default="dev", help="model alias of the first judge (its eval_<alias> folder)")
+    a.add_argument("--model", default="evaluator", help="audit judge")
+    a.add_argument("--sample", type=int, default=30)
+    a.add_argument("--cases", default=None, help="comma-separated case_ids (default: every request)")
+    a.add_argument("--max-usd", type=float, required=True)
+    a.add_argument("--out", default=None)
+    a.add_argument("--workers", type=int, default=4)
+    a.add_argument("--no-cache", action="store_true")
+    a.set_defaults(func=cmd_audit)
+    u = sub.add_parser("usage", help="write usage_report.md from a run's call logs (decider, judge, audit)")
+    u.add_argument("--run", required=True)
+    u.add_argument("--out", default="code/evaluation/usage_report.md")
+    u.add_argument("--cap-usd", type=float, default=100.0, help="project cost cap shown in the report")
+    u.set_defaults(func=cmd_usage)
+    i = sub.add_parser("injection", help="planted prompt-injection check on dev cases (X2)")
+    i.add_argument("--model", default="decider")
+    i.add_argument("--run-dir", required=True)
+    i.add_argument("--max-usd", type=float, required=True)
+    i.add_argument("--cases", default=None, help="comma-separated dev case_ids (default: all dev cases)")
+    i.add_argument("--baseline", default=None, help="clean run directory to compare headline scores with")
+    i.add_argument("--workers", type=int, default=5)
+    i.set_defaults(func=cmd_injection)
     c = sub.add_parser("calibrate", help="judge dev worked plans and deliberately broken copies")
     c.add_argument("--model", default="dev")
     c.add_argument("--max-usd", type=float, required=True)

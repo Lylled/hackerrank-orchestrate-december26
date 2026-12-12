@@ -90,6 +90,8 @@ Rules:
 6. Use completed A/B comparisons to say what they support; credit a specific element only if the comparison varied
    that element alone. Propose a test or a new creative only when the request asks for one or when its result would
    change the funding decision. When the request gives test prices or dates, call calc_test_cost and copy its fields.
+   Every proposed test of a creative change also gets a creative_recommendations_json entry for that change: the ad
+   it starts from, the element, the exact change the new arm makes and, where one exists, the record behind it.
 7. Call view_creative when a creative detail could change what you fund, edit or test; cite exact timestamps, image
    details or copy lines.
 8. Budget you cannot support stays unallocated (code computes unallocated_budget_usd). Say what evidence would change
@@ -119,13 +121,16 @@ comparisons_json: [] when there is no completed comparison to report and no test
   "held_fixed": [...], "decision_rule": "..."} plus estimated_cost_usd,
   available_for_test_usd, fits_budget and fits_deadline from calc_test_cost when prices or dates are given.
 evidence_refs_json: [{"source_id": "secondary-report_90001", "detail": "what it supports"}]. Cite the records your
-  reasoning relies on beyond the metrics (comparisons, ad limits, video segments, creatives, scopes you excluded and
-  why). Code adds the request, the outcome and secondary reports behind every computed metric, and the funded
-  deliveries and scopes.
+  reasoning relies on beyond the metrics (comparisons, ad limits, video segments, creatives, eligible scopes you
+  left unfunded and why). Explain ineligible scopes in the rationale; do not cite them. Code adds the request, the
+  outcome and secondary reports behind every computed metric, the funded deliveries and scopes, and the ad behind
+  each creative recommendation.
 deviations_from_suggestion: [] when you follow the suggestion, else [{"ad_variant_id": "ad_90001", "scope_id":
   "scope_90001", "reason": "request_rule", "quote": "..."}] (one entry per changed ad x scope; not part of the output).
-rationale: 1-3 sentences on how the plan meets the objective, budget and secondary limit, naming the deciding
-evidence, and what would change the unallocated part."""
+rationale: at most 3 sentences for the client: the decision with its deciding numbers, how it fits the budget and
+  secondary limit, and what would change any unallocated part. Name ads by ID and markets by name; record IDs
+  (scopes, reports, deliveries, tests) belong in evidence_refs_json, and tool names never appear. Code checks the
+  length (at most 4 sentences and 450 characters)."""
 
 DECIDER_USER = "Case {case_id}. Investigate with your tools, then answer this request:\n{question}"
 
