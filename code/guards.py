@@ -1,0 +1,194 @@
+"""Code guards on a model's plan: hallucination control, hard constraints, safe fallback.
+
+Each check_* function is public so the evaluator can reuse it. Violation types are fixed and
+counted as telemetry: schema, nonexistent_id, unretrieved_id, metric_mismatch,
+invalid_allocation, test_cost_mismatch, missing_rationale.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import ValidationError
+
+from calculators import allocation_errors, meets_limit, pooled
+from schemas import DecisionMetric, MetricBlock, Plan, ScopeRef, SecondaryBlock
+from store import Request, all_source_ids
+from tools import ID_PATTERN, ToolBox
+
+MIN_RATIONALE_CHARS = 40
+TOLERANCE = 0.02
+_KNOWN_IDS: set[str] = set()
+
+
+@dataclass(frozen=True)
+class Violation:
+    type: str
+    detail: str
+
+
+def known_ids(request: Request) -> set[str]:
+    if not _KNOWN_IDS:
+        _KNOWN_IDS.update(all_source_ids())
+    return _KNOWN_IDS | {request.case_id, request.campaign_id}
+
+
+def check(plan_json: dict[str, Any], request: Request, toolbox: ToolBox) -> tuple[Plan | None, list[Violation]]:
+    data = dict(plan_json)
+    data.setdefault("unallocated_budget_usd", 0)  # always recomputed by finalize()
+    rationale = data.get("rationale")
+    if not isinstance(rationale, str) or len(rationale.strip()) < MIN_RATIONALE_CHARS:
+        data["rationale"] = "placeholder rationale long enough to validate the remaining fields"
+        short = [Violation("missing_rationale", f"rationale must explain the plan in at least {MIN_RATIONALE_CHARS} "
+                                                "characters, citing the deciding evidence")]
+    else:
+        short = []
+    try:
+        plan = Plan.model_validate(data)
+    except ValidationError as exc:
+        return None, [Violation("schema", f"{'.'.join(map(str, e['loc']))}: {e['msg']}") for e in exc.errors()]
+    violations = [*short, *check_ids(plan, request, toolbox.retrieved_ids), *check_metrics(plan, request, toolbox),
+                  *check_allocations(plan, toolbox), *check_test_costs(plan, request)]
+    return plan, violations
+
+
+def _structured_ids(plan: Plan) -> list[str]:
+    ids: list[str | None] = []
+    for a in plan.allocations_json:
+        ids += [a.ad_variant_id, a.scope.scope_id]
+    for m in plan.decision_metrics_json:
+        ids += [m.ad_variant_id, m.scope.scope_id]
+    for c in plan.creative_recommendations_json:
+        ids += [c.ad_variant_id, (c.model_extra or {}).get("source_id")]
+    for comp in plan.comparisons_json:
+        ids.append(comp.comparison_id)
+        if comp.status == "analyzed":
+            ids += comp.arms
+    ids += [e.source_id for e in plan.evidence_refs_json]
+    return [i for i in ids if isinstance(i, str)]
+
+
+def check_ids(plan: Plan, request: Request, retrieved: set[str]) -> list[Violation]:
+    known = known_ids(request)
+    mentioned = set(_structured_ids(plan)) | set(ID_PATTERN.findall(json.dumps(plan.model_dump(mode="json"))))
+    violations = [Violation("nonexistent_id", f"{i} does not exist in the dataset") for i in sorted(mentioned)
+                  if i not in known]
+    violations += [Violation("unretrieved_id", f"{i} was cited but never returned by a tool in this case")
+                   for i in sorted(mentioned) if i in known and i not in retrieved]
+    for comp in plan.comparisons_json:
+        if comp.status == "analyzed" and comp.comparison_id is None:
+            violations.append(Violation("nonexistent_id", "an analyzed comparison needs its recorded comparison_id"))
+    return violations
+
+
+def _expected_pair(request: Request, toolbox: ToolBox, ad: str, scope: str) -> dict[str, Any] | None:
+    ids = [d["delivery_id"] for d in toolbox.store.deliveries()
+           if d["ad_id"] == ad and d["scope_id"] == scope and not d["is_peer"]]
+    return pooled(toolbox.store, ids, request.success_event, request.secondary_metric) if ids else None
+
+
+def _differs(got: float | int | None, expected: float | None) -> bool:
+    if got is None or expected is None:
+        return got is not expected
+    return abs(float(got) - expected) > TOLERANCE
+
+
+def check_metrics(plan: Plan, request: Request, toolbox: ToolBox) -> list[Violation]:
+    violations: list[Violation] = []
+    for m in plan.decision_metrics_json:
+        pair = f"{m.ad_variant_id} in {m.scope.scope_id}"
+        expected = _expected_pair(request, toolbox, m.ad_variant_id, m.scope.scope_id)
+        if expected is None:
+            if m.primary.value is not None or m.secondary.value is not None:
+                violations.append(Violation("metric_mismatch", f"{pair}: no delivery data, values must be null"))
+            continue
+        cpa, sec = expected["cost_per_outcome"], expected["secondary"]
+        if "cost_per" in m.primary.name and _differs(m.primary.value, cpa["value"]):
+            violations.append(Violation("metric_mismatch", f"{pair}: primary {m.primary.value} != computed "
+                                                           f"{cpa['value']} ({cpa['status']})"))
+        if m.secondary.name == request.secondary_metric:
+            limit_ok = meets_limit(sec["value"], request.secondary_operator, request.secondary_limit_pct)
+            if _differs(m.secondary.value, sec["value"]) or m.secondary.status != sec["status"]:
+                violations.append(Violation("metric_mismatch", f"{pair}: secondary {m.secondary.value} "
+                                            f"({m.secondary.status}) != computed {sec['value']} ({sec['status']})"))
+            elif m.secondary.meets_limit is not limit_ok:
+                violations.append(Violation("metric_mismatch", f"{pair}: meets_limit {m.secondary.meets_limit} "
+                                                               f"!= computed {limit_ok}"))
+    return violations
+
+
+def check_allocations(plan: Plan, toolbox: ToolBox) -> list[Violation]:
+    raw = [a.model_dump(mode="json") for a in plan.allocations_json]
+    return [Violation("invalid_allocation", e) for e in allocation_errors(toolbox.store, raw)]
+
+
+def _allocated(plan: Plan) -> float:
+    return round(sum(a.allocation_usd for a in plan.allocations_json), 2)
+
+
+def check_test_costs(plan: Plan, request: Request) -> list[Violation]:
+    available = round(request.budget_usd - _allocated(plan), 2)
+    violations: list[Violation] = []
+    for comp in plan.comparisons_json:
+        extra = comp.model_extra or {}
+        if comp.status != "proposed" or "estimated_cost_usd" not in extra:
+            continue
+        if "available_for_test_usd" in extra and _differs(extra["available_for_test_usd"], available):
+            got = extra["available_for_test_usd"]
+            violations.append(Violation("test_cost_mismatch",
+                                        f"available_for_test_usd {got} != budget left after rollout {available}"))
+        fits = isinstance(extra["estimated_cost_usd"], (int, float)) and extra["estimated_cost_usd"] <= available
+        if "fits_budget" in extra and extra["fits_budget"] is not fits:
+            violations.append(Violation("test_cost_mismatch", f"fits_budget {extra['fits_budget']} != {fits}"))
+    return violations
+
+
+def finalize(plan: Plan, request: Request) -> Plan:
+    """Code-owned fields: unallocated budget and the test-budget fields derived from it."""
+    available = round(request.budget_usd - _allocated(plan), 2)
+    comparisons = []
+    for comp in plan.comparisons_json:
+        extra = comp.model_extra or {}
+        if comp.status == "proposed" and isinstance(extra.get("estimated_cost_usd"), (int, float)):
+            comp = comp.model_copy(update={"available_for_test_usd": available,
+                                           "fits_budget": extra["estimated_cost_usd"] <= available})
+        comparisons.append(comp)
+    return plan.model_copy(update={"unallocated_budget_usd": available, "comparisons_json": comparisons})
+
+
+def computed_metrics(request: Request, toolbox: ToolBox) -> list[DecisionMetric]:
+    """Decision metrics for every client ad x scope with deliveries, straight from the calculators."""
+    pairs = sorted({(d["ad_id"], d["scope_id"]) for d in toolbox.store.deliveries() if not d["is_peer"]})
+    metrics = []
+    for ad, scope in pairs:
+        pool = _expected_pair(request, toolbox, ad, scope)
+        assert pool is not None
+        cpa, sec = pool["cost_per_outcome"], pool["secondary"]
+        metrics.append(DecisionMetric(  # type: ignore[call-arg]  # extra fields allowed by schema
+            ad_variant_id=ad, scope=ScopeRef(scope_id=scope), spend_usd=pool["spend_usd"],
+            qualifying_outcomes=pool["outcomes"],
+            primary=MetricBlock(name="cost_per_outcome", value=cpa["value"], unit="USD", status=cpa["status"]),
+            secondary=SecondaryBlock(name=request.secondary_metric, value=sec["value"], unit="percent",
+                                     status=sec["status"], operator=request.secondary_operator,  # type: ignore[arg-type]
+                                     limit=request.secondary_limit_pct,
+                                     meets_limit=meets_limit(sec["value"], request.secondary_operator,
+                                                             request.secondary_limit_pct))))
+    return metrics
+
+
+def fallback(request: Request, violations: list[Violation], partial: Plan | None, toolbox: ToolBox) -> Plan:
+    """Safe plan after failed retries: keep allocations only if valid, metrics from code, no unverified claims."""
+    keep = partial is not None and not check_allocations(partial, toolbox) and not any(
+        v.type in ("invalid_allocation", "metric_mismatch") for v in violations)
+    allocations = partial.allocations_json if keep and partial is not None else []
+    types = sorted({v.type for v in violations}) or ["no valid plan produced"]
+    detail = "; ".join(v.detail for v in violations[:3]) or "the agent did not return a usable plan"
+    rationale = (f"Flagged for review: {', '.join(types)}. {detail}. Budget left unallocated until a reviewer "
+                 "confirms which eligible ad and scope have a confirmed primary result and a secondary metric "
+                 "within the limit.")
+    plan = Plan(allocations_json=allocations, unallocated_budget_usd=0,
+                decision_metrics_json=computed_metrics(request, toolbox), creative_recommendations_json=[],
+                comparisons_json=[], evidence_refs_json=[], rationale=rationale)
+    return finalize(plan, request)
