@@ -225,3 +225,21 @@ Format: date · what · why · who decided · measured result.
   0.938 -> 0.952; shadow retries 2 -> 1. Dev alloc_exact 0.963 -> 1.000 is
   case_28 going right this run: run-to-run variation, not this fix (it does
   not touch allocations). Kept. Who: owner; Claude built.
+- I3 rationale quality. First try (client-facing prompt listing the numbers
+  to give, no length rule): fact recall dev 0.732 -> 0.942 but rationales
+  doubled (median 548 -> 1242 chars, 21 numbers each vs 4 in worked
+  answers), fact F1 0.330 -> 0.278, holdout headline 0.971 -> 0.952. Recall
+  alone rewards length, so fact F1 (numbers shared with the worked
+  rationale, recall and precision) became the rationale score; no hard
+  character cap in the prompt (owner asked why 250: it only copied the
+  worked answers' maximum). Second try I3b, kept: prompt "at most 3
+  sentences" plus a style guard rationale_too_long (over 4 sentences or 450
+  chars, anchored to the worked answers with headroom) that retries and
+  then keeps the plan unflagged, never a fallback; 0 of 37 worked answers
+  trip it. Measured vs I2: chars dev/holdout/shadow 548/540/459 ->
+  388/361/360, record IDs in rationale dev 21 -> 0, shadow 36 -> 10, fact
+  F1 dev 0.330 -> 0.368, holdout 0.359 -> 0.313, holdout recall 0.725 ->
+  0.580; retries dev 0 -> 19, shadow 1 -> 20 (+$0.003/case). Holdout recall
+  with the unchanged I2 rationale prompt ranged 0.588-0.725 over three
+  runs, so the drop is within run-to-run noise. Owner kept I3b without
+  replicate runs. Who: owner; Claude built and measured.

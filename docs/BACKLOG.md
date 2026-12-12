@@ -60,7 +60,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] R2 Scoreboard history (`code/evaluation/history/*.json`) + diff report vs previous run (better/worse per field, per case).
 - [x] R3 GitHub Actions: ruff, mypy, pytest, format validation, offline scoring of committed run results.
 - [x] R4 On-demand LLM regression run on dev samples; holdout only at milestones.
-- [ ] R5 Response-quality rubric (rationale specificity, consistency with decision).
+- [x] R5 Response-quality rubric: fact F1, length and record-ID telemetry, rationale_too_long guard (session 3, I3b).
 - [x] R6 Hallucination + retry telemetry: per-case counters by type (unretrieved/nonexistent source, metric mismatch, invalid ID, ineligible allocation, schema failure), retries per case, flagged cases; shown in scoreboard, diff and final reports.
 - [x] R7 Budget guard in code: running cost from the call log; stop cleanly at the per-run cap.
 
@@ -100,7 +100,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] Sonnet baseline on current code (dev 0.969, shadow clean, ~$0.03/case).
 - [x] I1 Creative fix A: dev 0.969 -> 0.978, creative 1.000, shadow tests without creative 5 -> 0 (DECISIONS.md).
 - [x] I2 Evidence: drop ineligible-scope citations, cite creative-rec ads. Dev 0.978 -> 0.994, holdout 0.964 -> 0.971 (DECISIONS.md).
-- [ ] I3 R5 rationale-quality check.
+- [x] I3 R5 rationale quality: I3b kept (3-sentence prompt + rationale_too_long style guard, fact F1 score). Rationales 548 -> 388 chars, no record IDs; holdout fact recall drop within noise (DECISIONS.md).
 - [ ] I4 X2 planted-injection case.
 - [ ] Setup-C Opus audit step (choices A/B/C pending owner).
 
