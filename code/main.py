@@ -78,6 +78,38 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     return 0 if len(verdicts) == len(requests) else 1
 
 
+def cmd_audit(args: argparse.Namespace) -> int:
+    """Judge setup C: Opus re-judges Haiku's fail/needs_review cases plus a stratified random sample; final report."""
+    from evaluation.audit import agreement, merge, select_audit
+    from evaluation.main import evaluate_run, load_verdicts, write_report
+
+    requests = load_requests(Path(args.requests))
+    if args.cases:
+        requests = [r for r in requests if r.case_id in set(args.cases.split(","))]
+    run_dir, model = Path(args.run), MODELS.get(args.model, args.model)
+    sealed = default_sealed()
+    haiku = load_verdicts(run_dir / f"eval_{args.first}")
+    missing = [r.case_id for r in requests if r.case_id not in haiku]
+    if missing:
+        print(f"{len(missing)} cases have no {args.first} verdict yet (first: {missing[0]}); run evaluate first.")
+        return 1
+    escalated, sample = select_audit(haiku, requests, sample=args.sample)
+    picked = set(escalated) | set(sample)
+    eval_dir = run_dir / f"eval_{args.model}_audit"
+    llm = LLM(model, eval_dir, args.max_usd, cache_dir=None if args.no_cache else RUNS_DIR / "llm_cache",
+              sealed=sealed)
+    opus = evaluate_run(run_dir, [r for r in requests if r.case_id in picked], llm, eval_dir, sealed,
+                        workers=args.workers)
+    final, source = merge(haiku, opus)
+    stats = agreement(haiku, opus, escalated, sample)
+    out = Path(args.out) if args.out else eval_dir / "evaluation.md"
+    write_report(final, out, sealed, title=f"{run_dir.name}, judges {args.first} + {model} audit", source=source,
+                 audit=stats)
+    print(f"audited {len(opus)}/{len(picked)} ({len(escalated)} escalated, {len(sample)} random); "
+          f"spent ${llm.spent_usd:.4f}; wrote {out}")
+    return 0 if len(opus) == len(picked) else 1
+
+
 def cmd_calibrate(args: argparse.Namespace) -> int:
     from collections import Counter
 
@@ -133,6 +165,18 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--no-resume", action="store_true")
     e.add_argument("--no-cache", action="store_true")
     e.set_defaults(func=cmd_evaluate)
+    a = sub.add_parser("audit", help="Opus re-judges the first judge's fails plus a random sample; final report")
+    a.add_argument("--run", required=True, help="decider run directory with eval_<first>/ verdicts")
+    a.add_argument("--requests", required=True)
+    a.add_argument("--first", default="dev", help="model alias of the first judge (its eval_<alias> folder)")
+    a.add_argument("--model", default="evaluator", help="audit judge")
+    a.add_argument("--sample", type=int, default=30)
+    a.add_argument("--cases", default=None, help="comma-separated case_ids (default: every request)")
+    a.add_argument("--max-usd", type=float, required=True)
+    a.add_argument("--out", default=None)
+    a.add_argument("--workers", type=int, default=4)
+    a.add_argument("--no-cache", action="store_true")
+    a.set_defaults(func=cmd_audit)
     c = sub.add_parser("calibrate", help="judge dev worked plans and deliberately broken copies")
     c.add_argument("--model", default="dev")
     c.add_argument("--max-usd", type=float, required=True)

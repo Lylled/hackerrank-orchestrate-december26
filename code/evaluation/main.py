@@ -16,6 +16,7 @@ from typing import Any
 
 import prompts
 from config import ROOT_DIR
+from evaluation.audit import audit_section
 from evaluation.checks import run_checks
 from evaluation.judge import Verdict, judge
 from evaluation.scorer import load_results
@@ -109,8 +110,10 @@ def _summary_table(verdicts: list[Verdict]) -> list[str]:
     return lines
 
 
-def _case_section(v: Verdict) -> list[str]:
+def _case_section(v: Verdict, judge_label: str | None = None) -> list[str]:
     lines = [f"### {v.case_id}", "", f"**Verdict: {v.overall}.** {v.summary}", ""]
+    if judge_label:
+        lines.append(f"- Judge: {judge_label}")
     for name in ("evidence", "reasoning", "decision"):
         dim = getattr(v, name)
         reasons = "; ".join(dim.reasons) if dim else "no verdict"
@@ -124,8 +127,10 @@ def _case_section(v: Verdict) -> list[str]:
     return lines + [""]
 
 
-def write_report(verdicts: dict[str, Verdict], path: Path, sealed: frozenset[str], title: str) -> None:
-    """One verdict per open case; sealed (holdout) cases appear only as a count."""
+def write_report(verdicts: dict[str, Verdict], path: Path, sealed: frozenset[str], title: str,
+                 source: dict[str, str] | None = None, audit: dict[str, Any] | None = None) -> None:
+    """One verdict per open case; sealed (holdout) cases appear only as a count. With an audit, each case names its
+    judge and the Opus audit section is added."""
     open_v = [v for k, v in verdicts.items() if k not in sealed]
     hidden = Counter(_grade(v, "overall") for k, v in verdicts.items() if k in sealed)
     lines = [f"# Evaluation: {title}", "", "Each case is checked in code (citations, cutoff, metrics, test cost, "
@@ -135,8 +140,10 @@ def write_report(verdicts: dict[str, Verdict], path: Path, sealed: frozenset[str
     if hidden:
         lines += [f"Sealed holdout cases: {sum(hidden.values())} ("
                   + ", ".join(f"{g} {hidden[g]}" for g in GRADES if hidden[g]) + ")", ""]
+    if audit is not None:
+        lines += audit_section(audit)
     lines += ["## Verdicts per case", ""]
     for v in sorted(open_v, key=lambda v: (len(v.case_id), v.case_id)):
-        lines += _case_section(v)
+        lines += _case_section(v, (source or {}).get(v.case_id))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
