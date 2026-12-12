@@ -80,6 +80,14 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 
 - F-S numbers reported to owner (session 2): rerun with unchanged code gave shadow unsupported_reason 2 (was 9 on the first F-S run, 10 before F-S), retries 8 cases; dev 0.974 / alloc 1.000, holdout 0.982 / alloc 1.000. Run-to-run noise is as large as the F-S effect. Haiku judge: all 13 shadow plans that depart from the suggestion are correct on decision (9 pass, 4 partial, 0 fail). Keep/revert still owner's call.
 
+## 5d. Session 2 items (2026-12-12)
+- [x] B-A Decider citation fix A (owner chose A): get_candidates returns each pair's delivery and report IDs (`evidence`), so code-added provenance cites only records the model received (commit ec4eb73). Measuring in the F-S A/B runs (evaluator citations check; baseline 2/27 dev, 4/50 shadow fail).
+- [~] F-S v2: note rewritten so only an explicit request/brief rule justifies leaving the suggestion; a request that merely names or describes an ad is not a restriction. A/B running: 3 reps with vs 3 without, shadow 50 + dev 37 each, Haiku, no cached replays (~$2). Owner decides keep/revert from the data.
+- [?] D6 Judge model for the 500-case run: A Opus (over cap), B Sonnet + Opus audit of ~30 (recommended), C Haiku + Opus on fails and 30 random. Data in DECISIONS.md (5-case comparison).
+- [?] D7 Other providers (owner can get any key): research done; owner decides whether to trial a cross-family judge.
+- [ ] case_04: ambiguous wording ("choose the pickup ad"); worked answer kept as the label; evaluator expected to disagree. Mention in evaluation docs and interview brief, no code change.
+- [ ] E3 finish: calibration report written to docs once the judge model is chosen.
+
 ## 6. Submission
 - [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
 - [ ] S2 Evaluator over full run → evaluation.md, usage_report.md.
