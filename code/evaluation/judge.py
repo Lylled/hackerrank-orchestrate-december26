@@ -91,6 +91,9 @@ def bundle_text(box: ToolBox) -> str:
         data = json.loads(text)
         if name == "get_case_brief":
             data = {"campaign_brief": data.get("campaign_brief")}
+        if name == "get_candidates":  # its evidence IDs repeat the compact performance lines
+            for entry in data.get("ranked", []) + data.get("excluded", []):
+                entry.pop("evidence", None)
         results[name] = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
     if "get_performance" in results:
         results["get_performance"] = compact_performance(results["get_performance"])

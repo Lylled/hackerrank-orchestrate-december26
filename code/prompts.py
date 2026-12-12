@@ -21,7 +21,8 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     "get_candidates": (
         "Returns the client ad x scope pairs you may fund (campaign ad, eligible scope, spend room, confirmed primary, "
         "confirmed secondary within the limit) ranked best first for the request's objective, each with its "
-        "computed primary, secondary and pair_cap_usd; the excluded pairs with their reasons; and a "
+        "computed primary, secondary, pair_cap_usd and 'evidence' (the delivery and report IDs behind those numbers, "
+        "citable as source_id); the excluded pairs with their reasons and evidence; and a "
         "suggested_allocations plan that funds the best pair in each scope up to its cap until the budget runs out, "
         "with unallocated_after_suggestion and scope_room_after_suggestion, and a note on the request rules the "
         "suggestion cannot see. No inputs."),
