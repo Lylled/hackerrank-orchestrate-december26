@@ -164,3 +164,7 @@ Format: date · what · why · who decided · measured result.
   400, case_339 crashed once and succeeded on resume). Fixed in decider
   and judge (judge also no longer leaves a call unanswered past its tool
   budget; endless calls end in needs_review). Tests RED then GREEN.
+- F-S v2 kept (owner, from the 3+3 A/B data). Who: owner.
+- Judge stays on Anthropic models; no second provider (owner: focus on
+  testing and fixes with a measurable effect on results). B vs C (Sonnet
+  or Haiku for the 500 cases, Opus audit) still to choose. Who: owner.

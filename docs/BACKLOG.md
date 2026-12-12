@@ -82,9 +82,9 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 
 ## 5d. Session 2 items (2026-12-12)
 - [x] B-A Decider citation fix A (owner chose A): get_candidates returns each pair's delivery and report IDs (`evidence`), so code-added provenance cites only records the model received (commit ec4eb73). Measured: 0 citation fails in all 12 A/B runs (baseline 2/27 dev, 4/50 shadow).
-- [~] F-S v2: note rewritten so only an explicit request/brief rule justifies leaving the suggestion; a request that merely names or describes an ad is not a restriction. A/B done (numbers in DECISIONS.md): with F-S fewer retries (6.3 vs 9.0 cases) and unsupported_reason cases (2.3 vs 4.0), dev equal. Owner decides keep/revert.
+- [x] F-S v2 (kept by owner): note rewritten so only an explicit request/brief rule justifies leaving the suggestion; a request that merely names or describes an ad is not a restriction. A/B done (numbers in DECISIONS.md): with F-S fewer retries (6.3 vs 9.0 cases) and unsupported_reason cases (2.3 vs 4.0), dev equal. Owner decides keep/revert.
 - [?] D6 Judge model for the 500-case run: A Opus (over cap), B Sonnet + Opus audit of ~30 (recommended), C Haiku + Opus on fails and 30 random. Data in DECISIONS.md (5-case comparison).
-- [?] D7 Other providers (owner can get any key): research done; owner decides whether to trial a cross-family judge.
+- [x] D7 Other providers: researched; owner keeps Anthropic for the judge.
 - [ ] case_04: ambiguous wording ("choose the pickup ad"); worked answer kept as the label; evaluator expected to disagree. Mention in evaluation docs and interview brief, no code change.
 - [ ] E3 finish: calibration report written to docs once the judge model is chosen.
 
