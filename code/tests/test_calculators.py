@@ -73,8 +73,8 @@ def test_net_value() -> None:
 
 
 def test_test_cost_case636() -> None:
-    assert estimate_test_cost([25, 25], 0, 60, None, None) == {"estimated_cost_usd": 50.0, "available_for_test_usd": 60.0,
-                                                      "fits_budget": True}
+    expected = {"estimated_cost_usd": 50.0, "available_for_test_usd": 60.0, "fits_budget": True}
+    assert estimate_test_cost([25, 25], 0, 60, None, None) == expected
 
 
 def test_test_cost_deadline() -> None:
