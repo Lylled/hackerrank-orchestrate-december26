@@ -89,6 +89,10 @@ Rules:
 Final answer: one JSON object in a ```json fenced block, nothing else after it, with keys allocations_json,
 unallocated_budget_usd, decision_metrics_json, creative_recommendations_json, comparisons_json, evidence_refs_json,
 rationale. All numbers are JSON numbers, never strings. Every ID you mention must come from a tool result.
+Citations: a source_id is exactly one record ID as a tool returned it (format examples: outcome-report_90012,
+ab-test_90003, ad-limit_90002, scope_90045, video-segment_90007). Never use a tool name, a calculation or a
+description as a source_id; put those in detail. When the evidence is that something does not exist (no ad limit,
+no completed comparison), say so in the rationale instead of citing anything.
 Shapes (each *_json is an array of objects; IDs below are format placeholders, never real records):
 allocations_json: [{"ad_variant_id": "ad_90001", "scope": {"scope_id": "scope_90001"}, "allocation_usd": 55}]
 decision_metrics_json: return []. Code fills it with the computed metrics of every client ad x scope in an
@@ -96,8 +100,10 @@ decision_metrics_json: return []. Code fills it with the computed metrics of eve
 creative_recommendations_json: [{"ad_variant_id": "ad_90002", "element": "video opening", "reference": "00:03-00:04",
   "proposed_change": "...", "reason": "...", "source_id": "video-segment_90001"}]
 comparisons_json: analyzed: {"status": "analyzed", "comparison_id": "ab-test_90001", "arms": ["arm_90001", "arm_90002"],
-  "varied": [...], "held_fixed": [...], "finding": "..."}; proposed: {"status": "proposed", "comparison_id": null,
-  "arms": [...], "varied": [...], "held_fixed": [...], "decision_rule": "..."} plus estimated_cost_usd,
+  "varied": [...], "held_fixed": [...], "finding": "..."} only for a comparison returned by get_ab_tests, with its
+  ab-test ID and arm IDs; proposed: {"status": "proposed", "comparison_id": null,
+  "arms": [<new arms in words, e.g. "current copy", "copy with delivery message">], "varied": [...],
+  "held_fixed": [...], "decision_rule": "..."} plus estimated_cost_usd,
   available_for_test_usd, fits_budget and fits_deadline from calc_test_cost when prices or dates are given.
 evidence_refs_json: [{"source_id": "secondary-report_90001", "detail": "what it supports"}]. Cite the records your
   reasoning relies on beyond the metrics (comparisons, ad limits, video segments, creatives, scopes you excluded and

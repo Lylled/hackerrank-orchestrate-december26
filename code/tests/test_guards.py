@@ -53,7 +53,8 @@ def test_nonexistent_id_flagged() -> None:
     data["comparisons_json"][0]["comparison_id"] = "none_available"
     data["evidence_refs_json"].append({"source_id": "outcome-report_999999", "detail": "made up"})
     _, violations = check(data, _req("case_01"), _box("case_01"))
-    assert sum(v.type == "nonexistent_id" for v in violations) == 2
+    # fix C: a record-shaped ID that does not exist is fabricated; a placeholder word is a non-record source
+    assert sorted(v.type for v in violations) == ["non_record_source", "nonexistent_id"]
 
 
 def test_metric_mismatch() -> None:
@@ -158,3 +159,47 @@ def test_finalize_adds_report_provenance_after_model_refs() -> None:
     assert _report_ids("case_01", pairs) | {"case_01"} <= set(refs)
     funded = {a.scope.scope_id for a in final.allocations_json}
     assert funded <= set(refs)
+
+
+def _with_ref(source_id: str) -> list[Any]:
+    data = _sample_json("case_01")
+    data["evidence_refs_json"].append({"source_id": source_id, "detail": "x"})
+    return check(data, _req("case_01"), _box("case_01"))[1]
+
+
+def test_tool_name_as_source_is_non_record() -> None:
+    violations = _with_ref("get_ad_limits")
+    assert _types(violations) == {"non_record_source"}
+    assert "record ID" in violations[0].detail
+
+
+def test_description_in_source_id_is_non_record() -> None:
+    assert _types(_with_ref("scope_29 max_spend_usd 0.0")) == {"non_record_source"}
+    assert _types(_with_ref("calc_metrics (delivery_04)")) == {"non_record_source"}
+
+
+def test_analyzed_comparison_without_id_is_non_record() -> None:
+    data = _sample_json("case_01")
+    data["comparisons_json"][0]["comparison_id"] = None
+    assert _types(check(data, _req("case_01"), _box("case_01"))[1]) == {"non_record_source"}
+
+
+def test_proposed_arms_must_be_words() -> None:
+    data = _sample_json("case_636")
+    proposed = next(c for c in data["comparisons_json"] if c["status"] == "proposed")
+    proposed["arms"] = ["arm_01", "arm_02"]
+    violations = check(data, _req("case_636"), _box("case_636"))[1]
+    assert "non_record_source" in _types(violations)
+
+
+def test_null_test_budget_fields_are_left_to_code() -> None:
+    data = _sample_json("case_636")
+    proposed = next(c for c in data["comparisons_json"] if c["status"] == "proposed")
+    proposed["available_for_test_usd"] = None
+    proposed["fits_budget"] = None
+    plan, violations = check(data, _req("case_636"), _box("case_636"))
+    assert violations == []
+    assert plan is not None
+    final = finalize(plan, _req("case_636"))
+    fixed = next(c for c in final.comparisons_json if c.status == "proposed")
+    assert isinstance((fixed.model_extra or {})["fits_budget"], bool)

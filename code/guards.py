@@ -1,7 +1,8 @@
 """Code guards on a model's plan: hallucination control, hard constraints, safe fallback.
 
 Each check_* function is public so the evaluator can reuse it. Violation types are fixed and
-counted as telemetry: schema, nonexistent_id, unretrieved_id, metric_mismatch,
+counted as telemetry: schema, nonexistent_id (fabricated record ID), non_record_source (tool name,
+calculation, description or placeholder where a record ID belongs), unretrieved_id, metric_mismatch,
 invalid_allocation, test_cost_mismatch, missing_rationale.
 """
 
@@ -70,16 +71,31 @@ def _structured_ids(plan: Plan) -> list[str]:
     return [i for i in ids if isinstance(i, str)]
 
 
+SOURCE_HINT = ("source_id must be exactly one record ID as a tool returned it (for example outcome-report_90012 or "
+               "ab-test_90003); put tool names, calculations and explanations in detail or the rationale")
+
+
 def check_ids(plan: Plan, request: Request, retrieved: set[str]) -> list[Violation]:
     known = known_ids(request)
-    mentioned = set(_structured_ids(plan)) | set(ID_PATTERN.findall(json.dumps(plan.model_dump(mode="json"))))
-    violations = [Violation("nonexistent_id", f"{i} does not exist in the dataset") for i in sorted(mentioned)
-                  if i not in known]
+    structured = set(_structured_ids(plan))
+    proposed_arm_ids = {a for c in plan.comparisons_json if c.status == "proposed" for a in c.arms
+                        if ID_PATTERN.fullmatch(a)}
+    shaped = {i for i in structured if ID_PATTERN.fullmatch(i)}
+    text_ids = set(ID_PATTERN.findall(json.dumps(plan.model_dump(mode="json")))) - proposed_arm_ids
+    violations = [Violation("non_record_source", f"'{i}' is not a record ID: {SOURCE_HINT}")
+                  for i in sorted(structured - shaped)]
+    mentioned = shaped | text_ids
+    violations += [Violation("nonexistent_id", f"{i} does not exist in the dataset") for i in sorted(mentioned)
+                   if i not in known]
     violations += [Violation("unretrieved_id", f"{i} was cited but never returned by a tool in this case")
                    for i in sorted(mentioned) if i in known and i not in retrieved]
     for comp in plan.comparisons_json:
         if comp.status == "analyzed" and comp.comparison_id is None:
-            violations.append(Violation("nonexistent_id", "an analyzed comparison needs its recorded comparison_id"))
+            violations.append(Violation("non_record_source", "an analyzed comparison needs the ab-test ID returned "
+                                        "by get_ab_tests; if no completed comparison exists, leave it out"))
+    for arm in sorted(proposed_arm_ids):
+        violations.append(Violation("non_record_source", f"proposed test arm '{arm}' looks like a recorded arm; "
+                                    "describe new arms in words (for example 'current copy')"))
     return violations
 
 
@@ -135,12 +151,12 @@ def check_test_costs(plan: Plan, request: Request) -> list[Violation]:
         extra = comp.model_extra or {}
         if comp.status != "proposed" or "estimated_cost_usd" not in extra:
             continue
-        if "available_for_test_usd" in extra and _differs(extra["available_for_test_usd"], available):
+        if extra.get("available_for_test_usd") is not None and _differs(extra["available_for_test_usd"], available):
             got = extra["available_for_test_usd"]
             violations.append(Violation("test_cost_mismatch",
                                         f"available_for_test_usd {got} != budget left after rollout {available}"))
         fits = isinstance(extra["estimated_cost_usd"], (int, float)) and extra["estimated_cost_usd"] <= available
-        if "fits_budget" in extra and extra["fits_budget"] is not fits:
+        if extra.get("fits_budget") is not None and extra["fits_budget"] is not fits:
             violations.append(Violation("test_cost_mismatch", f"fits_budget {extra['fits_budget']} != {fits}"))
     return violations
 
