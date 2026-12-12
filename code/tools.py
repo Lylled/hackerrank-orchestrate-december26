@@ -12,7 +12,16 @@ from collections import defaultdict
 from collections.abc import Callable
 from typing import Any
 
-from calculators import allocation_errors, cost_per_outcome, estimate_test_cost, meets_limit, pooled, rate_pct
+from calculators import (
+    allocation_errors,
+    candidates,
+    cost_per_outcome,
+    estimate_test_cost,
+    meets_limit,
+    objective_metric,
+    pooled,
+    rate_pct,
+)
 from media import creative_blocks
 from prompts import TOOL_DESCRIPTIONS
 from store import Request, Store, query
@@ -23,7 +32,7 @@ ID_PATTERN = re.compile(r"\b(?:ad|scope|delivery|outcome-report|secondary-report
 _NO_INPUT: dict[str, Any] = {"type": "object", "properties": {}, "additionalProperties": False}
 _SCHEMAS: dict[str, dict[str, Any]] = {
     "get_case_brief": _NO_INPUT, "list_scopes": _NO_INPUT, "list_ads": _NO_INPUT, "get_performance": _NO_INPUT,
-    "get_ad_limits": _NO_INPUT, "get_ab_tests": _NO_INPUT,
+    "get_ad_limits": _NO_INPUT, "get_ab_tests": _NO_INPUT, "get_candidates": _NO_INPUT,
     "get_video_segments": {"type": "object", "properties": {"delivery_id": {"type": "string"}},
                            "required": ["delivery_id"]},
     "view_creative": {"type": "object", "properties": {"ad_id": {"type": "string"}}, "required": ["ad_id"]},
@@ -57,6 +66,7 @@ class ToolBox:
             "get_performance": lambda a: self._performance(),
             "get_ad_limits": lambda a: self.store.ad_limits(),
             "get_ab_tests": lambda a: self._ab_tests(),
+            "get_candidates": lambda a: candidates(self.store),
             "get_video_segments": lambda a: self.store.video_segments(self._own_delivery(a.get("delivery_id"))),
             "view_creative": lambda a: self._creative(a.get("ad_id")),
             "calc_metrics": self._calc_metrics,
@@ -122,7 +132,8 @@ class ToolBox:
         pool = pooled(self.store, delivery_ids, req.success_event, req.secondary_metric)
         sec = pool["secondary"]
         return {"ad_id": ad, "scope_id": scope, "delivery_ids": delivery_ids, "spend_usd": pool["spend_usd"],
-                "qualifying_outcomes": pool["outcomes"], "primary": pool["cost_per_outcome"],
+                "qualifying_outcomes": pool["outcomes"], "primary": objective_metric(pool, req),
+                "cost_per_outcome": pool["cost_per_outcome"],
                 "secondary": {**sec, "meets_limit": meets_limit(sec["value"], req.secondary_operator,
                                                                 req.secondary_limit_pct)}}
 

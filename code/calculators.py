@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, TypedDict
 
-from store import Store
+from store import Request, Store
 
 
 class MetricValue(TypedDict):
@@ -122,3 +122,86 @@ def allocation_errors(store: Store, allocations: list[dict[str, Any]]) -> list[s
     if allocated > store.request.budget_usd + 1e-9:
         errors.append(f"total ${allocated} exceeds the budget ${store.request.budget_usd}")
     return errors
+
+
+OBJECTIVE_UNITS = {"cost_per_outcome": "USD", "net_value": "USD", "max_confirmed_outcomes": "count"}
+
+
+def objective_metric(pool: dict[str, Any], request: Request) -> dict[str, Any]:
+    """The request objective's primary metric for a pooled ad x scope (value null unless outcomes confirmed)."""
+    objective = request.objective
+    cpa = pool["cost_per_outcome"]
+    status = cpa["status"] if cpa["value"] is not None or cpa["status"] != "confirmed" else "confirmed"
+    value: float | int | None
+    if objective == "net_value" and request.outcome_value_usd is not None:
+        value = net_value(pool["outcomes"], request.outcome_value_usd, pool["spend_usd"], request.incentive_cost_usd)
+    elif objective == "max_confirmed_outcomes":
+        value = pool["outcomes"]
+    else:
+        objective, value = "cost_per_outcome", cpa["value"]
+    if status != "confirmed":
+        value = None
+    return {"name": objective, "value": value, "unit": OBJECTIVE_UNITS[objective], "status": status}
+
+
+def _efficiency(pool: dict[str, Any], request: Request) -> float:
+    """Sort key, lower is better: cost per outcome, or minus net value per dollar for net_value."""
+    if request.objective == "net_value" and request.outcome_value_usd is not None and pool["spend_usd"]:
+        return -net_value(pool["outcomes"], request.outcome_value_usd, pool["spend_usd"],
+                          request.incentive_cost_usd) / pool["spend_usd"]
+    value = pool["cost_per_outcome"]["value"]
+    return float(value) if value is not None else float("inf")
+
+
+def candidates(store: Store) -> dict[str, Any]:
+    """Fundable client ad x scope pairs ranked by the objective, exclusions with reasons, and a suggested fill:
+    best pair first up to its cap, one ad per scope, until the budget runs out."""
+    req = store.request
+    caps = allowed_caps(store)
+    scopes = {s["scope_id"]: s for s in store.scopes()}
+    groups: dict[tuple[str, str], list[str]] = {}
+    for d in store.deliveries():
+        if not d["is_peer"]:
+            groups.setdefault((d["ad_id"], d["scope_id"]), []).append(d["delivery_id"])
+    ranked, excluded = [], []
+    for (ad, scope), ids in sorted(groups.items()):
+        pool = pooled(store, ids, req.success_event, req.secondary_metric)
+        primary, sec = objective_metric(pool, req), pool["secondary"]
+        passes = meets_limit(sec["value"], req.secondary_operator, req.secondary_limit_pct)
+        reasons = []
+        if not scopes.get(scope, {}).get("eligible"):
+            reasons.append("scope_ineligible")
+        elif caps.get((ad, scope), 0) <= 0:
+            reasons.append("no_spend_room (scope cap or ad limit is 0)")
+        if primary["status"] != "confirmed":
+            reasons.append(f"primary_not_confirmed ({primary['status']})")
+        if sec["status"] != "confirmed":
+            reasons.append(f"secondary_not_confirmed ({sec['status']})")
+        elif not passes:
+            reasons.append(f"secondary_fails_limit ({sec['value']} {req.secondary_operator} {req.secondary_limit_pct})")
+        entry = {"ad_id": ad, "scope_id": scope, "primary": primary, "cost_per_outcome": pool["cost_per_outcome"],
+                 "secondary": {**sec, "meets_limit": passes}, "spend_usd": pool["spend_usd"],
+                 "qualifying_outcomes": pool["outcomes"]}
+        if reasons:
+            excluded.append({**entry, "reasons": reasons})
+        else:
+            ranked.append((_efficiency(pool, req), {**entry, "pair_cap_usd": caps[(ad, scope)]}))
+    ranked.sort(key=lambda item: item[0])
+    left, room = float(req.budget_usd), {s: float(v["max_spend_usd"]) for s, v in scopes.items()
+                                          if v["eligible"] and v["max_spend_usd"] is not None}
+    suggested, funded = [], set()
+    for _, c in ranked:
+        scope = c["scope_id"]
+        amount = min(c["pair_cap_usd"], room.get(scope, c["pair_cap_usd"]), left)
+        if scope in funded or amount <= 0:
+            continue
+        amount = round(amount, 2)
+        suggested.append({"ad_variant_id": c["ad_id"], "scope": {"scope_id": scope},
+                          "allocation_usd": int(amount) if amount == int(amount) else amount})
+        funded.add(scope)
+        left -= amount
+        room[scope] = room.get(scope, amount) - amount
+    return {"objective": req.objective, "budget_usd": req.budget_usd,
+            "ranked": [dict(c, rank=i + 1) for i, (_, c) in enumerate(ranked)], "excluded": excluded,
+            "suggested_allocations": suggested, "unallocated_after_suggestion": round(left, 2),
+            "scope_room_after_suggestion": {s: round(v, 2) for s, v in room.items()}}

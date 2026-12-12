@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from calculators import allocation_errors, meets_limit, pooled
+from calculators import allocation_errors, meets_limit, objective_metric, pooled
 from schemas import DecisionMetric, MetricBlock, Plan, ScopeRef, SecondaryBlock
 from store import Request, all_source_ids
 from tools import ID_PATTERN, ToolBox
@@ -104,10 +104,10 @@ def check_metrics(plan: Plan, request: Request, toolbox: ToolBox) -> list[Violat
             if m.primary.value is not None or m.secondary.value is not None:
                 violations.append(Violation("metric_mismatch", f"{pair}: no delivery data, values must be null"))
             continue
-        cpa, sec = expected["cost_per_outcome"], expected["secondary"]
-        if "cost_per" in m.primary.name and _differs(m.primary.value, cpa["value"]):
-            violations.append(Violation("metric_mismatch", f"{pair}: primary {m.primary.value} != computed "
-                                                           f"{cpa['value']} ({cpa['status']})"))
+        primary, sec = objective_metric(expected, request), expected["secondary"]
+        if m.primary.name == primary["name"] and _differs(m.primary.value, primary["value"]):
+            violations.append(Violation("metric_mismatch", f"{pair}: primary {m.primary.name} {m.primary.value} != "
+                                                           f"computed {primary['value']} ({primary['status']})"))
         if m.secondary.name == request.secondary_metric:
             limit_ok = meets_limit(sec["value"], request.secondary_operator, request.secondary_limit_pct)
             if _differs(m.secondary.value, sec["value"]) or m.secondary.status != sec["status"]:
@@ -165,11 +165,11 @@ def computed_metrics(request: Request, toolbox: ToolBox) -> list[DecisionMetric]
     for ad, scope in pairs:
         pool = _expected_pair(request, toolbox, ad, scope)
         assert pool is not None
-        cpa, sec = pool["cost_per_outcome"], pool["secondary"]
+        primary, sec = objective_metric(pool, request), pool["secondary"]
         metrics.append(DecisionMetric(  # type: ignore[call-arg]  # extra fields allowed by schema
             ad_variant_id=ad, scope=ScopeRef(scope_id=scope), spend_usd=pool["spend_usd"],
             qualifying_outcomes=pool["outcomes"],
-            primary=MetricBlock(name="cost_per_outcome", value=cpa["value"], unit="USD", status=cpa["status"]),
+            primary=MetricBlock(**primary),
             secondary=SecondaryBlock(name=request.secondary_metric, value=sec["value"], unit="percent",
                                      status=sec["status"], operator=request.secondary_operator,  # type: ignore[arg-type]
                                      limit=request.secondary_limit_pct,

@@ -15,8 +15,15 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "Returns every delivery in this case's scopes plus peer deliveries, each with its scope, spend, "
         "impressions, clicks, outcome events (latest report visible at the cutoff, status confirmed/pending/"
         "unavailable, measurement definition) and secondary metrics with counts. Also 'by_ad_scope': client "
-        "ad x scope summaries pooled over their deliveries, with computed cost per success event and the "
-        "secondary rate with meets_limit. Use these computed values; do not recompute. No inputs."),
+        "ad x scope summaries pooled over their deliveries, with 'primary' = the request objective's metric "
+        "(cost per outcome, net value in USD, or confirmed outcome count), 'cost_per_outcome', and the secondary "
+        "rate with meets_limit. Use these computed values; do not recompute. No inputs."),
+    "get_candidates": (
+        "Returns the client ad x scope pairs you may fund (campaign ad, eligible scope, spend room, confirmed primary, "
+        "confirmed secondary within the limit) ranked best first for the request's objective, each with its "
+        "computed primary, secondary and pair_cap_usd; the excluded pairs with their reasons; and a "
+        "suggested_allocations plan that funds the best pair in each scope up to its cap until the budget runs out, "
+        "with unallocated_after_suggestion and scope_room_after_suggestion. No inputs."),
     "get_ad_limits": (
         "Returns ad-specific spend or capacity limits for this case's scopes reported by the cutoff, with "
         "in_effect. A limit in effect caps that ad in that scope below the scope cap. No inputs."),
@@ -61,25 +68,30 @@ Rules:
    meets the limit (the limit is inclusive). Pending or unavailable results cannot justify funding.
 3. Optimise the request's objective. cost_per_outcome: lowest cost per qualifying outcome. net_value: highest value
    net of spend and incentives, using the values in the request. max_confirmed_outcomes: most confirmed qualifying
-   outcomes. Use the computed values from get_performance (by_ad_scope) or calc_metrics; do not do arithmetic
-   yourself.
-4. Read the request text carefully: it may redefine what counts (for example households instead of individuals) or
+   outcomes. Use the computed values from get_candidates, get_performance (by_ad_scope) or calc_metrics; do not do
+   arithmetic yourself.
+4. Call get_candidates. Its suggested_allocations applies rules 1-3: the best qualifying pair in each scope, funded
+   up to its cap (scope cap or ad limit), best pair first, until the budget runs out. A pair's cap is its limit;
+   its past spend is not a limit and is no reason to fund less. Start from the suggestion and change it only when
+   the request or brief requires it (for example a different counting rule, a named booking order, or a second ad
+   in a scope with room left); say what required the change.
+5. Read the request text carefully: it may redefine what counts (for example households instead of individuals) or
    add rules. Peer ads and other brands' results are benchmarks only and never justify funding on their own.
-5. Use completed A/B comparisons to say what they support; credit a specific element only if the comparison varied
+6. Use completed A/B comparisons to say what they support; credit a specific element only if the comparison varied
    that element alone. Propose a test or a new creative only when the request asks for one or when its result would
    change the funding decision. When the request gives test prices or dates, call calc_test_cost and copy its fields.
-6. Call view_creative when a creative detail could change what you fund, edit or test; cite exact timestamps, image
+7. Call view_creative when a creative detail could change what you fund, edit or test; cite exact timestamps, image
    details or copy lines.
-7. Budget you cannot support stays unallocated (code computes unallocated_budget_usd). Say what evidence would change
+8. Budget you cannot support stays unallocated (code computes unallocated_budget_usd). Say what evidence would change
    that.
-8. Call check_plan on your allocations before answering and fix any error it reports.
+9. Call check_plan on your allocations before answering and fix any error it reports.
 
 Final answer: one JSON object in a ```json fenced block, nothing else after it, with keys allocations_json,
 unallocated_budget_usd, decision_metrics_json, creative_recommendations_json, comparisons_json, evidence_refs_json,
 rationale. All numbers are JSON numbers, never strings. Every ID you mention must come from a tool result.
 Shapes (each *_json is an array of objects; IDs below are format placeholders, never real records):
 allocations_json: [{"ad_variant_id": "ad_90001", "scope": {"scope_id": "scope_90001"}, "allocation_usd": 55}]
-decision_metrics_json: one entry per client ad x scope you compared, copied from by_ad_scope:
+decision_metrics_json: one entry per client ad x scope you compared, copied from get_candidates or by_ad_scope:
   [{"ad_variant_id": "ad_90001", "scope": {"scope_id": "scope_90001"}, "spend_usd": 120.0, "qualifying_outcomes": 13,
     "primary": {"name": "<objective>", "value": 9.23, "unit": "USD", "status": "confirmed"},
     "secondary": {"name": "<secondary metric>", "value": 4.0, "unit": "percent", "status": "confirmed",
