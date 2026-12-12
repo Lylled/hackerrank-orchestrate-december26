@@ -8,5 +8,11 @@ Format: date · what · why · who decided · measured result.
   submission files out of version control). Who: Claude. Result: n/a.
 - Cross-session instructions live in docs/PROJECT_BRIEF.md and docs/BACKLOG.md;
   AGENTS.md points to them. Who: owner asked, Claude chose the location.
-- Proposed (pending owner decision): decider agent + independent evaluator agent,
-  both over deterministic, cutoff-aware tools. See BACKLOG D1–D5.
+- Architecture A: decider agent + completely separate evaluator agent, both over
+  shared deterministic, cutoff-aware tools ("model decides, code computes"). Why:
+  numbers/dates/caps must be exact; evaluator must not grade its own reasoning.
+  Who: owner. Result: n/a yet.
+- Track hallucinations (by type) and retries per case/run as first-class eval
+  metrics. Who: owner.
+- API: existing Anthropic key; owner loads funds after the estimate is agreed. Who: owner.
+- log.txt handoff: send to owner as a file when they say they are changing sessions. Who: owner.

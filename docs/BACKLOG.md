@@ -4,10 +4,9 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs owner decis
 Keep items small. Add the eval score delta to an item when it is closed.
 
 ## 0. Decisions needed before building
-- [?] D1 Architecture: decider + evaluator as two separate agents (owner's proposal) —
-      confirm the split of "model decides" vs "code computes" (see DECISIONS.md).
-- [?] D2 Model/provider and API key for the agents (which key, which models).
-- [?] D3 API cost cap for development and for the final 500-case run + evaluator.
+- [x] D1 Architecture: option A — decider + fully separate evaluator over shared deterministic tools (owner, 2026-12-12).
+- [?] D2 Models per agent (key decided: existing Anthropic key; owner tops it up after the estimate is agreed).
+- [?] D3 API cost cap for development and for the final 500-case run + evaluator. → then REMIND OWNER TO LOAD MONEY ON THE KEY.
 - [?] D4 CI scope: what runs on every push (deterministic tests, offline scoring)
       vs. what runs on demand (LLM regression eval on the sample set).
 - [?] D5 Dev/holdout split of the 37 samples.
@@ -53,6 +52,8 @@ Keep items small. Add the eval score delta to an item when it is closed.
 - [ ] R3 GitHub Actions: ruff, mypy, pytest, format validation, offline scoring of committed run results.
 - [ ] R4 On-demand LLM regression run on dev samples; holdout only at milestones.
 - [ ] R5 Response-quality rubric (rationale specificity, consistency with decision).
+- [ ] R6 Hallucination + retry telemetry: per-case counters by type (unretrieved/nonexistent source, metric mismatch, invalid ID, ineligible allocation, schema failure), retries per case, flagged cases; shown in scoreboard, diff and final reports.
+- [ ] R7 Budget guard in code: running cost from the call log; stop cleanly at the per-run cap.
 
 ## 6. Submission
 - [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.

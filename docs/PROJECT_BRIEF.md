@@ -12,6 +12,8 @@ conflict: organizer files (problem_statement.md, README.md, AGENTS.md, SUBMISSIO
    Note: `log.txt` is not in git. In a fresh cloud container it will not exist;
    create it and note in the entry that earlier sessions' entries live in the
    earlier container / exported traces.
+   **When the owner says they are changing sessions, send them `log.txt` as a file
+   (SendUserFile) before the session ends.**
 3. Check the latest eval scoreboard (`code/evaluation/history/`) before changing anything.
 4. Pick the next item from docs/BACKLOG.md, mark it in progress.
 
@@ -24,12 +26,24 @@ recommendations; completed-A/B findings or proposed tests (with cost/timing when
 asked); evidence references; rationale. Unsupported spend stays unallocated with
 an explanation of what would change the plan.
 
-Two separate parts:
+Two separate parts (architecture option A, chosen by the owner 2026-12-12):
 - **Decider agent** — retrieves the brief, queries performance, inspects creatives
   (copy, images, video), uses completed comparisons or proposes tests, writes the plan.
 - **Evaluator agent** — independently inspects what evidence the decider retrieved,
   whether comparisons support the claims, and whether the decision stayed within
   eligibility, budget, caps and the secondary limit. One verdict per scored case.
+  The evaluator must be **completely separate** so it is not "in love with its own
+  decisions": its own prompt, no access to the decider's reasoning/prompt, only the
+  decider's trace + output and its own read-only calls to the shared tools.
+- **Shared deterministic tools** (cutoff-aware data access and calculations) are
+  used by both agents. Model decides, code computes.
+
+## Metrics the owner wants tracked (also for future projects)
+- Hallucination count per run, by type (cited source not retrieved / not existing,
+  metric value not matching tool output, invalid ad/scope ID, ineligible allocation).
+- Retry count per case and per run (schema retries, guard-triggered retries), and
+  cases flagged for review after retries.
+- Both shown in every eval scoreboard and diff, and in the final usage/eval reports.
 
 ## Hard requirements
 - Read the provided CSV / SQLite files and local media files.
@@ -50,5 +64,9 @@ Two separate parts:
 - Major decisions: owner decides from 2–3 options with tradeoffs.
 - Work in English for the whole project: replies to the owner, code, docs, prompts, commits.
 
-## API cost constraint
-To be agreed after the architecture is chosen — see DECISIONS.md once set.
+## API key and cost
+- Use the existing Anthropic key from the environment (variable
+  `BUYORWAIT_ANTHROPIC_API_KEY`; never print it). The owner must load money onto it
+  before any paid call. **Remind the owner to top it up once the cost estimate is
+  agreed**, and do not make paid calls before they confirm.
+- Cost cap: see DECISIONS.md (pending owner decision).
