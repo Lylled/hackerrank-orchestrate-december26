@@ -3,7 +3,8 @@
 Each check_* function is public so the evaluator can reuse it. Violation types are fixed and
 counted as telemetry: schema, nonexistent_id (fabricated record ID), non_record_source (tool name,
 calculation, description or placeholder where a record ID belongs), unretrieved_id, metric_mismatch,
-invalid_allocation, test_cost_mismatch, missing_rationale.
+invalid_allocation, test_cost_mismatch, missing_rationale, unsupported_reason (a departure from the code's
+suggested allocation without a reason from the closed list that the data confirms).
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from calculators import allocation_errors, meets_limit, objective_metric, pooled
+from calculators import allocation_errors, allowed_caps, candidates, meets_limit, objective_metric, pooled
 from schemas import DecisionMetric, EvidenceRef, MetricBlock, Plan, ScopeRef, SecondaryBlock
 from store import Request, all_source_ids
 from tools import ID_PATTERN, ToolBox
@@ -38,6 +39,7 @@ def known_ids(request: Request) -> set[str]:
 
 def check(plan_json: dict[str, Any], request: Request, toolbox: ToolBox) -> tuple[Plan | None, list[Violation]]:
     data = dict(plan_json)
+    deviations = data.pop("deviations_from_suggestion", None) or []
     data.setdefault("unallocated_budget_usd", 0)  # always recomputed by finalize()
     rationale = data.get("rationale")
     if not isinstance(rationale, str) or len(rationale.strip()) < MIN_RATIONALE_CHARS:
@@ -51,7 +53,8 @@ def check(plan_json: dict[str, Any], request: Request, toolbox: ToolBox) -> tupl
     except ValidationError as exc:
         return None, [Violation("schema", f"{'.'.join(map(str, e['loc']))}: {e['msg']}") for e in exc.errors()]
     violations = [*short, *check_ids(plan, request, toolbox.retrieved_ids), *check_metrics(plan, request, toolbox),
-                  *check_allocations(plan, toolbox), *check_test_costs(plan, request)]
+                  *check_allocations(plan, toolbox), *check_test_costs(plan, request),
+                  *check_deviations(plan, deviations, request, toolbox)]
     return plan, violations
 
 
@@ -254,3 +257,66 @@ def fallback(request: Request, violations: list[Violation], partial: Plan | None
                 decision_metrics_json=computed_metrics(request, toolbox), creative_recommendations_json=[],
                 comparisons_json=[], evidence_refs_json=[], rationale=rationale)
     return finalize(plan, request, toolbox)
+
+
+REASON_CODES = {
+    "request_rule": "the request or brief requires it; give 'quote' copied word for word from it",
+    "pending_evidence": "a better option's report is still pending; give 'source_id' of that pending report",
+    "budget_used": "the budget is fully allocated",
+    "cap_or_ad_limit": "the pair is funded exactly at its cap",
+}
+
+
+def _norm(text: str) -> str:
+    text = text.lower().replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+    return " ".join(text.split())
+
+
+def _pending_report_ids(request: Request, toolbox: ToolBox) -> set[str]:
+    ids = set()
+    for d in toolbox.store.deliveries():
+        for rep in (toolbox.store.outcome_reports(d["delivery_id"]).get(request.success_event),
+                    toolbox.store.secondary_reports(d["delivery_id"]).get(request.secondary_metric)):
+            if rep and rep["status"] == "pending":
+                ids.add(rep["report_id"])
+    return ids
+
+
+def check_deviations(plan: Plan, deviations: Any, request: Request, toolbox: ToolBox) -> list[Violation]:
+    """Every pair where the plan differs from candidates()' suggestion needs a reason the data confirms."""
+    if not isinstance(deviations, list):
+        return [Violation("unsupported_reason", "deviations_from_suggestion must be a list")]
+    suggested = {(a["ad_variant_id"], a["scope"]["scope_id"]): float(a["allocation_usd"])
+                 for a in candidates(toolbox.store)["suggested_allocations"]}
+    planned = {(a.ad_variant_id, a.scope.scope_id): float(a.allocation_usd) for a in plan.allocations_json}
+    reasons = {(str(d.get("ad_variant_id")), str(d.get("scope_id"))): d for d in deviations if isinstance(d, dict)}
+    caps = allowed_caps(toolbox.store)
+    total = sum(planned.values())
+    source_text = _norm(request.question + " " + toolbox.store.brief())
+    violations = []
+    for pair in sorted(set(suggested) | set(planned)):
+        got, want = planned.get(pair, 0.0), suggested.get(pair, 0.0)
+        if abs(got - want) <= 0.5:
+            continue
+        where = f"{pair[0]} in {pair[1]} (${got:g} planned, ${want:g} suggested)"
+        entry = reasons.get(pair)
+        code = entry.get("reason") if entry else None
+        if entry is None:
+            problem = "differs from the suggestion without a listed reason"
+        elif code not in REASON_CODES:
+            problem = f"reason '{code}' is not one of {sorted(REASON_CODES)}"
+        elif code == "request_rule" and (not isinstance(entry.get("quote"), str) or len(entry["quote"].strip()) < 8
+                                         or _norm(entry["quote"]) not in source_text):
+            problem = "request_rule needs a quote copied word for word from the request or brief"
+        elif code == "pending_evidence" and (entry.get("source_id") not in _pending_report_ids(request, toolbox)
+                                             or entry.get("source_id") not in toolbox.retrieved_ids):
+            problem = "pending_evidence needs the source_id of a pending report you retrieved"
+        elif code == "budget_used" and total < request.budget_usd - 0.5:
+            problem = f"budget_used, but only ${total:g} of ${request.budget_usd:g} is allocated"
+        elif code == "cap_or_ad_limit" and abs(got - caps.get(pair, -1.0)) > 0.5:
+            problem = f"cap_or_ad_limit, but the pair's cap is ${caps.get(pair, 0.0):g}"
+        else:
+            continue
+        violations.append(Violation("unsupported_reason", f"{where}: {problem}. Allowed reasons: " +
+                                    "; ".join(f"{k} ({v})" for k, v in REASON_CODES.items())))
+    return violations

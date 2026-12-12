@@ -117,3 +117,14 @@ def test_schema_errors_count_once_per_answer() -> None:
     assert [v.type for v in result.violations] == ["schema"]
     feedback = json.dumps(llm.requests[2]["messages"][-1]["content"])
     assert feedback.count("allocation_usd") >= 2  # the model still sees every field-level problem
+
+
+def test_unproven_reason_keeps_plan_but_flags() -> None:
+    plan = _sample_json("case_27")
+    plan["allocations_json"][0]["allocation_usd"] = 52
+    llm = ScriptedLLM([_retrieve_all("case_27")], repeat=_answer(plan))
+    result = decide(_req("case_27"), llm)  # type: ignore[arg-type]
+    assert result.flagged is True and result.retries == 2
+    assert {v.type for v in result.violations} == {"unsupported_reason"}
+    assert [a.allocation_usd for a in result.plan.allocations_json][0] == 52
+    assert not result.plan.rationale.startswith("Flagged for review")

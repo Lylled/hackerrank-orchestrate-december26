@@ -72,9 +72,15 @@ Rules:
    arithmetic yourself.
 4. Call get_candidates. Its suggested_allocations applies rules 1-3: the best qualifying pair in each scope, funded
    up to its cap (scope cap or ad limit), best pair first, until the budget runs out. A pair's cap is its limit;
-   its past spend is not a limit and is no reason to fund less. Start from the suggestion and change it only when
-   the request or brief requires it (for example a different counting rule, a named booking order, or a second ad
-   in a scope with room left); say what required the change.
+   its past spend is not a limit and is no reason to fund less. Start from the suggestion. Whether a result meets
+   the limit is decided by its confirmed value and meets_limit; do not add your own margins, stress tests, sample
+   size or significance tests. Change the suggestion only for one of these reasons, listed for each changed ad x
+   scope in deviations_from_suggestion (code checks each one against the data):
+   - request_rule: the request or brief requires it (a different counting rule, a named booking order, a second ad
+     in a scope with room left); give "quote", copied word for word from the request or brief.
+   - pending_evidence: a better option's report is still pending; give "source_id" of that pending report.
+   - budget_used: the budget is fully allocated.
+   - cap_or_ad_limit: the pair is funded exactly at its cap.
 5. Read the request text carefully: it may redefine what counts (for example households instead of individuals) or
    add rules. Peer ads and other brands' results are benchmarks only and never justify funding on their own.
 6. Use completed A/B comparisons to say what they support; credit a specific element only if the comparison varied
@@ -88,7 +94,8 @@ Rules:
 
 Final answer: one JSON object in a ```json fenced block, nothing else after it, with keys allocations_json,
 unallocated_budget_usd, decision_metrics_json, creative_recommendations_json, comparisons_json, evidence_refs_json,
-rationale. All numbers are JSON numbers, never strings. Every ID you mention must come from a tool result.
+rationale, deviations_from_suggestion. All numbers are JSON numbers, never strings. Every ID you mention must
+come from a tool result.
 Citations: a source_id is exactly one record ID as a tool returned it (format examples: outcome-report_90012,
 ab-test_90003, ad-limit_90002, scope_90045, video-segment_90007). Never use a tool name, a calculation or a
 description as a source_id; put those in detail. When the evidence is that something does not exist (no ad limit,
@@ -109,6 +116,8 @@ evidence_refs_json: [{"source_id": "secondary-report_90001", "detail": "what it 
   reasoning relies on beyond the metrics (comparisons, ad limits, video segments, creatives, scopes you excluded and
   why). Code adds the request, the outcome and secondary reports behind every computed metric, and the funded
   deliveries and scopes.
+deviations_from_suggestion: [] when you follow the suggestion, else [{"ad_variant_id": "ad_90001", "scope_id":
+  "scope_90001", "reason": "request_rule", "quote": "..."}] (one entry per changed ad x scope; not part of the output).
 rationale: 1-3 sentences on how the plan meets the objective, budget and secondary limit, naming the deciding
 evidence, and what would change the unallocated part."""
 

@@ -16,6 +16,8 @@ from store import Request
 from tools import ToolBox
 
 MAX_RETRIES = 2
+# Problems that make a plan reviewable but not unsafe: after the retries the plan is kept and flagged.
+SOFT = {"unsupported_reason"}
 
 
 @dataclass
@@ -114,7 +116,10 @@ def decide(request: Request, llm: LLM, max_turns: int = 20) -> CaseResult:
         messages.append({"role": "user", "content": DECIDER_RETRY.format(problems=problems)})
 
     flagged = plan is None
-    if plan is None:
+    if plan is None and partial is not None and last and all(v.type in SOFT for v in last):
+        plan = finalize(partial, request, box)
+        events.append({"type": "kept_flagged", "reason": "only soft violations left after retries"})
+    elif plan is None:
         plan = fallback(request, last, partial, box)
         events.append({"type": "fallback", "reason": "turn cap" if turns >= max_turns else "guard failures"})
     return CaseResult(case_id=request.case_id, plan=plan, flagged=flagged, violations=violations, retries=retries,
