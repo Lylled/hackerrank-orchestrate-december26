@@ -204,6 +204,13 @@ def test_hook_allows_git_without_history_contents(command: str) -> None:
     {"tool_name": "Bash", "tool_input": {"command": "grep -r rationale"}},
     {"tool_name": "Bash", "tool_input": {"command": "cd code && grep --recursive -n x .."}},
     {"tool_name": "Glob", "tool_input": {"pattern": "dataset/*.csv"}},
+    # egm-lite finding 6: other recursive grep forms
+    {"tool_name": "Bash", "tool_input": {"command": "egrep -r x dataset"}},
+    {"tool_name": "Bash", "tool_input": {"command": "fgrep -rn x ."}},
+    {"tool_name": "Bash", "tool_input": {"command": "grep -r x *"}},
+    {"tool_name": "Bash", "tool_input": {"command": "cd code/tests && grep -r x ../.."}},
+    {"tool_name": "Bash", "tool_input": {"command": "git grep -n rationale"}},
+    {"tool_name": "Bash", "tool_input": {"command": "git grep x -- dataset"}},
 ])
 def test_hook_blocks_indirect_answer_reads(payload: dict[str, Any]) -> None:
     result = _hook(payload)
@@ -216,6 +223,8 @@ def test_hook_blocks_indirect_answer_reads(payload: dict[str, Any]) -> None:
     "python main.py score --run x | grep -v '^\\s*$'",
     "grep -E 'a?b' notes.txt",
     "grep -rn def code/",
+    "egrep -r x code/tests",
+    "git grep -n def -- code",
     "grep -n x dataset/sample_marketing_requests.csv",
     "ls dataset",
     "python -c \"print(2*3)\"",

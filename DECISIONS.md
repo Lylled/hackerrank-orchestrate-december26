@@ -298,3 +298,27 @@ Format: date · what · why · who decided · measured result.
   had not been written to history; scored in aggregate before the
   container closed: holdout 0.968 (dev 0.983; I2 had dev 0.994, holdout
   0.971). Session 3 work goes to main through a PR. Who: owner decided.
+
+## 2026-12-12 · Session 4
+- egm-lite review of the session-3 PR (code, hook and tests; run archives
+  and docs out of scope). A fresh-context reviewer found 9 items; owner
+  accepted Claude's triage (6 fix, 3 contest) and ran exec. Fixed, each test
+  RED then GREEN: (1) P1 the decider kept a style-only draft only if it was
+  the last attempt, so a length retry that came back with a hard violation
+  and then unparseable text fell back to an unallocated plan; it now keeps
+  the latest draft with only soft/style problems; (2) audit with --cases
+  escalated first-judge fails outside the subset and always exited 1;
+  (3) usage report decider cost per case now comes from the paid call-log
+  lines (cached replays $0), not from token counts a cached response still
+  carries; (4) audit reads first-judge verdicts filtered by model and judge
+  config hash; (5) the rationale length test calibrates on the 27 dev worked
+  answers only (dev: median 3 sentences, max 4, longest 249 chars; the
+  limits 4 / 450 are unchanged); (6) holdout guard also blocks egrep/fgrep
+  -r, git grep (no pathspec or one reaching dataset/), and `*` or `..` paths.
+  Contested and kept as is: hook wildcard over-blocking (errs safe), injection
+  "obeyed" markers (can only over-count obedience; measured 0/27), injection
+  results lost on a budget stop (one-off dev check already run). Fix 1 only
+  changes a rare retry path (0 fallbacks in the I3b runs), so no paid rerun;
+  the final run's kept/fallback counts show its effect. Tests 229 -> 240.
+  Who: owner decided; Claude built.
+- Key balance USD 36.63 (owner, from the Console, session 4). Who: owner.

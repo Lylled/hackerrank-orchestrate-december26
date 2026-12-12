@@ -81,14 +81,14 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
 def cmd_audit(args: argparse.Namespace) -> int:
     """Judge setup C: Opus re-judges Haiku's fail/needs_review cases plus a stratified random sample; final report."""
     from evaluation.audit import agreement, merge, select_audit
-    from evaluation.main import evaluate_run, load_verdicts, write_report
+    from evaluation.main import evaluate_run, requested_verdicts, write_report
 
     requests = load_requests(Path(args.requests))
     if args.cases:
         requests = [r for r in requests if r.case_id in set(args.cases.split(","))]
     run_dir, model = Path(args.run), MODELS.get(args.model, args.model)
     sealed = default_sealed()
-    haiku = load_verdicts(run_dir / f"eval_{args.first}")
+    haiku = requested_verdicts(run_dir / f"eval_{args.first}", MODELS.get(args.first, args.first), requests)
     missing = [r.case_id for r in requests if r.case_id not in haiku]
     if missing:
         print(f"{len(missing)} cases have no {args.first} verdict yet (first: {missing[0]}); run evaluate first.")

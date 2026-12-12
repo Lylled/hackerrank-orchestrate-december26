@@ -255,8 +255,10 @@ def test_long_rationale_is_a_style_violation() -> None:
 
 
 def test_worked_rationales_are_not_too_long() -> None:
-    """Calibration over every worked answer (counts only): none breaks the length rule."""
+    """Calibration over the dev worked answers only (holdout labels never tune a guard): none breaks the length rule."""
+    from evaluation.devonly import dev_ids
     from evaluation.scorer import expected_plans
     from guards import check_rationale_length
-    plans = expected_plans().values()
-    assert len(plans) == 37 and sum(bool(check_rationale_length(p.rationale)) for p in plans) == 0
+    every = expected_plans()
+    plans = [every[c] for c in dev_ids()]
+    assert len(plans) == 27 and sum(bool(check_rationale_length(p.rationale)) for p in plans) == 0

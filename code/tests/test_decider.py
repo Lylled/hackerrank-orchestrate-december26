@@ -157,3 +157,17 @@ def test_long_rationale_is_retried_then_kept_unflagged() -> None:
     assert result.retries == 2 and result.flagged is False
     assert {v.type for v in result.violations} == {"rationale_too_long"}
     assert result.plan.rationale == LONG_RATIONALE
+
+
+def test_style_only_draft_is_kept_when_later_retries_get_worse() -> None:
+    """egm-lite finding 1: a draft whose only problem is length must not be lost to a fallback because the retries
+    asked to shorten it came back with a hard violation and then unparseable text."""
+    from test_guards import LONG_RATIONALE
+    plan = _sample_json("case_01")
+    plan["rationale"] = LONG_RATIONALE
+    garbage = _msg([TextBlock(type="text", text="I think ad_12 is best.")], "end_turn")
+    llm = ScriptedLLM([_retrieve_all("case_01"), _answer(plan), _answer(_bad_plan()), garbage])
+    result = decide(_req("case_01"), llm)  # type: ignore[arg-type]
+    assert result.retries == 2 and result.flagged is False
+    assert result.plan.rationale == LONG_RATIONALE
+    assert [e["type"] for e in result.trace][-1] == "kept"
