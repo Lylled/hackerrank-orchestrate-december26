@@ -94,3 +94,31 @@ def estimate_test_cost(arm_prices: list[float], fees: float, budget_after_rollou
     if deadline is not None:
         result["fits_deadline"] = ready_by is not None and ready_by <= deadline
     return result
+
+
+def allocation_errors(store: Store, allocations: list[dict[str, Any]]) -> list[str]:
+    """Problems with a list of {ad_variant_id, scope: {scope_id}, allocation_usd}; empty list = valid."""
+    caps = allowed_caps(store)
+    scope_caps = {s["scope_id"]: s["max_spend_usd"] for s in store.scopes()}
+    errors: list[str] = []
+    per_scope: dict[str, float] = {}
+    for item in allocations:
+        ad, scope = str(item.get("ad_variant_id")), str((item.get("scope") or {}).get("scope_id"))
+        amount = item.get("allocation_usd")
+        if not isinstance(amount, (int, float)) or isinstance(amount, bool) or amount < 0:
+            errors.append(f"{ad} in {scope}: allocation_usd must be a non-negative number")
+            continue
+        if (ad, scope) not in caps:
+            errors.append(f"{ad} in {scope}: not a fundable campaign ad in an eligible scope of this case")
+            continue
+        if amount > caps[(ad, scope)] + 1e-9:
+            errors.append(f"{ad} in {scope}: ${amount} exceeds its cap ${caps[(ad, scope)]}")
+        per_scope[scope] = per_scope.get(scope, 0.0) + amount
+    for scope, total in per_scope.items():
+        cap = scope_caps.get(scope)
+        if cap is not None and total > cap + 1e-9:
+            errors.append(f"scope {scope}: ${total} allocated exceeds the scope cap ${cap}")
+    allocated = sum(per_scope.values())
+    if allocated > store.request.budget_usd + 1e-9:
+        errors.append(f"total ${allocated} exceeds the budget ${store.request.budget_usd}")
+    return errors

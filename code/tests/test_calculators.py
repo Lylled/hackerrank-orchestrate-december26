@@ -1,4 +1,13 @@
-from calculators import allowed_caps, cost_per_outcome, estimate_test_cost, meets_limit, net_value, pooled, rate_pct
+from calculators import (
+    allocation_errors,
+    allowed_caps,
+    cost_per_outcome,
+    estimate_test_cost,
+    meets_limit,
+    net_value,
+    pooled,
+    rate_pct,
+)
 from config import DATA_DIR
 from store import Store, load_requests
 
@@ -80,3 +89,26 @@ def test_test_cost_case636() -> None:
 def test_test_cost_deadline() -> None:
     result = estimate_test_cost([40, 40], 10, 60, "2026-12-20", "2026-12-19")
     assert result["estimated_cost_usd"] == 90.0 and result["fits_budget"] is False and result["fits_deadline"] is False
+
+
+def _alloc(ad: str, scope: str, amount: object) -> dict[str, object]:
+    return {"ad_variant_id": ad, "scope": {"scope_id": scope}, "allocation_usd": amount}
+
+
+def test_allocation_errors_valid_case01() -> None:
+    plan = [_alloc("ad_12", "scope_110", 55), _alloc("ad_13", "scope_29", 110)]
+    assert allocation_errors(_store("case_01"), plan) == []
+
+
+def test_allocation_errors_string_amount() -> None:
+    assert allocation_errors(_store("case_01"), [_alloc("ad_12", "scope_110", "55")])
+
+
+def test_allocation_errors_peer_ad_and_ineligible() -> None:
+    errors = allocation_errors(_store("case_01"), [_alloc("ad_17", "scope_110", 10), _alloc("ad_12", "scope_50", 10)])
+    assert len(errors) == 2
+
+
+def test_allocation_errors_scope_total_over_cap() -> None:
+    errors = allocation_errors(_store("case_01"), [_alloc("ad_13", "scope_29", 60), _alloc("ad_12", "scope_29", 60)])
+    assert any("scope cap" in e for e in errors)
