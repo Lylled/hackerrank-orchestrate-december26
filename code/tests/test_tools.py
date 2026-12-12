@@ -86,3 +86,23 @@ def test_carousel_paths_each_shown() -> None:
 def test_creative_tool_returns_blocks() -> None:
     blocks = _box("case_01").call("view_creative", {"ad_id": "ad_12"})
     assert isinstance(blocks, list) and blocks[0]["type"] == "text"
+
+
+def test_video_frame_error_is_skipped(tmp_path: Any, monkeypatch: Any) -> None:
+    """Some ffmpeg builds fail (exit 234) instead of writing nothing when seeking to the video's last instant."""
+    import subprocess
+
+    import media
+    real = media._ffmpeg
+
+    def flaky(args: list[str]) -> None:
+        if args[:2] == ["-ss", "10.0"]:
+            raise subprocess.CalledProcessError(234, ["ffmpeg", *args])
+        real(args)
+
+    monkeypatch.setattr(media, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(media, "_ffmpeg", flaky)
+    blocks = creative_blocks("media/starbucks/scheduled-pickup-1094349916323568.mp4")
+    labels = [b["text"] for b in blocks if b["type"] == "text"]
+    assert "Frame at 00:00" in labels and "Frame at 00:10" not in labels
+    assert sum(b["type"] == "image" for b in blocks) >= 5

@@ -51,7 +51,11 @@ def _video_blocks(path: Path) -> list[dict[str, Any]]:
     while t < duration and len(blocks) < 2 * MAX_FRAMES + 1:
         frame = cache / f"frame_{t:07.2f}.jpg"
         if not frame.exists():
-            _ffmpeg(["-ss", f"{t}", "-i", str(path), "-frames:v", "1", "-vf", f"scale={FRAME_WIDTH}:-2", str(frame)])
+            try:
+                _ffmpeg(["-ss", f"{t}", "-i", str(path), "-frames:v", "1", "-vf", f"scale={FRAME_WIDTH}:-2",
+                         str(frame)])
+            except subprocess.CalledProcessError:
+                pass  # some ffmpeg builds exit non-zero at the very end of a video; that frame is skipped
         if frame.exists():  # seeking to the very end can yield no frame
             whole = int(t)
             blocks += [{"type": "text", "text": f"Frame at {whole // 60:02d}:{whole % 60:02d}"}, _image_block(frame)]
