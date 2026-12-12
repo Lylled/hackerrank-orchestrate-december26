@@ -273,3 +273,18 @@ Format: date · what · why · who decided · measured result.
   reporting the note was ignored; the ID guard made them drop it (retries
   32 vs 19 in the clean run). Headline 0.994 with the note vs 0.983 clean
   (within run-to-run noise). Who: owner asked; Claude built.
+- Section 6c (third-party free text -> deterministic pre-LLM safety gate):
+  owner chose to skip it (2026-12-12, session 3). Covered instead by: the
+  untrusted-data rule in the decider and judge prompts (X1), guards after
+  the model (made-up IDs, ineligible allocations), the fallback that never
+  repeats made-up IDs, the dataset scan (no instruction-like text), and the
+  planted-injection check (obeyed 0/27). Known limitation for the README:
+  no pre-LLM gate and no multilingual injection test. Who: owner decided.
+- Skills from engineering-guidelines section 10 not available in this
+  environment: threat-model, rampstack-skills:test-case-authoring,
+  eval-loop, egm-lite; this was not reported until session 3. Substitutes:
+  eval-loop -> scorer + history diff + holdout/shadow runs after every
+  change; test-case-authoring -> 27/10 dev/holdout split + 50-case shadow
+  set + planted-injection case; threat-model -> not needed once 6c skipped.
+  Claude did not formally load the available skills (TDD, debugging,
+  verification) in session 3 and will from now on.
