@@ -344,3 +344,16 @@ Format: date · what · why · who decided · measured result.
   draft is kept if there is one, else a flagged fallback with reason
   "token budget". Test RED then GREEN. API timeout left at the SDK default
   (10 min), to be noted in the README. Who: owner chose; Claude built.
+- Dry run (owner approved, session 4): Sonnet decider on 10 scored cases
+  (6 cost_per_outcome, 2 net_value, 2 max_confirmed_outcomes, none from the
+  shadow set), Haiku judge, Opus audit of 3, usage report. Found a crash:
+  the model sent check_plan's allocations as a JSON string with trailing
+  junk; the handler iterated the string and raised AttributeError, which
+  ToolBox.call did not catch, so the case died instead of getting a tool
+  error. Fix (test RED then GREEN): check_plan rejects a non-array with a
+  clear ToolError, and ToolBox.call returns any tool exception to the model
+  as an error result (guideline: tool errors are results, never raised).
+  Rerun: 10/10 plans, 0 flagged, 3 retries (rationale_too_long), output
+  check OK; Haiku 5 pass / 5 partial, Opus 2 pass / 1 partial on its 3.
+  Dry-run spend $0.65 (incl. the first attempt). Who: owner approved;
+  Claude ran and fixed.
