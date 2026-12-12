@@ -102,3 +102,12 @@ def test_compact_bundle_keeps_every_record_id_and_halves_the_size() -> None:
     assert set(ID_PATTERN.findall(full)) <= set(ID_PATTERN.findall(text))
     full_bundle = sum(len(e["result"]) for e in box.trace if e["tool"] != "get_video_segments")
     assert len(text) < 0.5 * full_bundle
+
+
+def test_every_judge_tool_call_gets_a_tool_result_and_endless_calls_end_in_review() -> None:
+    call = ToolUseBlock(type="tool_use", id="t1", name="calc_metrics", input={"delivery_ids": []})
+    llm = ScriptedLLM(repeat=_msg([call], "tool_use"))
+    v = _run(llm)
+    assert v.overall == "needs_review"
+    for req in llm.requests[1:]:
+        assert req["messages"][-1]["content"][0]["type"] == "tool_result"

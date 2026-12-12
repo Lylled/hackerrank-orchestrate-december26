@@ -168,7 +168,9 @@ def _converse(request: Request, messages: list[dict[str, Any]], llm: LLM, box: T
         _add_usage(state["usage"], message)
         messages.append({"role": "assistant",
                          "content": [b.model_dump(mode="json", exclude_none=True) for b in message.content]})
-        if message.stop_reason == "tool_use" and state["tool_turns"] <= MAX_TOOL_TURNS:
+        if any(b.type == "tool_use" for b in message.content):  # every call gets a tool_result
+            if state["tool_turns"] > MAX_TOOL_TURNS + 1:
+                return None  # still calling tools after the budget-used errors: a person reviews this case
             state["tool_turns"] += 1
             messages.append({"role": "user", "content": _tool_turn(message, box, state["tool_calls"])})
             continue

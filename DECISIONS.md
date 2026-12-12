@@ -147,3 +147,20 @@ Format: date · what · why · who decided · measured result.
   gives the request's second question a purpose. Worked answer kept (never
   edited); flagged to owner as genuinely ambiguous. Spend $4.45. Who:
   owner asked for the comparison; Claude ran it.
+- Fix A measured (owner chose A, commit ec4eb73): evaluator citations check
+  fails 0 plans in all 12 A/B runs (6 shadow x 50, 6 dev x 27); before:
+  4/50 shadow and 2/27 dev. Who: owner chose; Claude built and measured.
+- F-S v2 A/B (owner asked for hard data): 3 runs with F-S v2 (rewritten
+  note + swap line) vs 3 without (both removed), Haiku, no cached replays,
+  both arms with fix A. Shadow means with/without: cases with a retry
+  6.3 / 9.0 (10,6,3 vs 11,4,12), cases with unsupported_reason 2.3 / 4.0,
+  departures from the suggestion listed clean on first try 9.3 / 7.3 of
+  about 12, schema slips 4.0 / 5.3, flagged 1 case / 0, cost equal. Dev:
+  headline 0.972 / 0.973, alloc_exact 1.000 / 0.988 (the one miss is
+  case_04 in a run without F-S, so F-S did not cause that regression).
+  Direction favours F-S on retries; ranges overlap. Owner decides.
+- Bug found by the A/B runs: a tool_use block in a turn that stopped for
+  another reason got a plain retry message instead of a tool_result (API
+  400, case_339 crashed once and succeeded on resume). Fixed in decider
+  and judge (judge also no longer leaves a call unanswered past its tool
+  budget; endless calls end in needs_review). Tests RED then GREEN.

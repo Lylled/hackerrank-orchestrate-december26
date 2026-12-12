@@ -90,7 +90,7 @@ def decide(request: Request, llm: LLM, max_turns: int = 20) -> CaseResult:
         _add_usage(usage, message)
         messages.append({"role": "assistant", "content": [_block(b) for b in message.content]})
         text = "".join(b.text for b in message.content if b.type == "text")
-        if message.stop_reason == "tool_use":
+        if any(b.type == "tool_use" for b in message.content):  # answer every call, whatever the stop reason
             results = []
             for b in message.content:
                 if b.type == "tool_use":
