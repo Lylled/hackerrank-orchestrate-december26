@@ -69,4 +69,5 @@ Two separate parts (architecture option A, chosen by the owner 2026-12-12):
   `BUYORWAIT_ANTHROPIC_API_KEY`; never print it). The owner must load money onto it
   before any paid call. **Remind the owner to top it up once the cost estimate is
   agreed**, and do not make paid calls before they confirm.
-- Cost cap: see DECISIONS.md (pending owner decision).
+- **Hard cost cap: USD 100 total for the whole project** (owner, 2026-12-12). Never
+  exceed it; track spend from the call log; budget guard stops runs at their cap.

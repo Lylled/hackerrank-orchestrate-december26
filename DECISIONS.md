@@ -16,3 +16,5 @@ Format: date · what · why · who decided · measured result.
   metrics. Who: owner.
 - API: existing Anthropic key; owner loads funds after the estimate is agreed. Who: owner.
 - log.txt handoff: send to owner as a file when they say they are changing sessions. Who: owner.
+- Hard API cost cap: USD 100 total for the whole project (dev + final run +
+  evaluator). Who: owner. Split and model setup pending owner approval.
