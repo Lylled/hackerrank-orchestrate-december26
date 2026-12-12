@@ -197,3 +197,20 @@ Format: date · what · why · who decided · measured result.
   built at run time gets past it. Side effect: prose in a shell heredoc that
   contains such a pattern is blocked too; write docs with the Edit tool.
   14 tests RED then GREEN. Who: owner asked; Claude built.
+- Sonnet decider baseline (owner, session 3, first run of the final model
+  on current code): dev 0.969 (Haiku 0.974), creative 0.889, 0 retries;
+  one allocation miss, case_28 (treats the request's "second substitution"
+  stress test as a funding gate; 0 of 500 scored requests use that wording,
+  so left as a documented sample quirk). Shadow 50/50, 3 retry cases.
+  Cost $0.026-0.030 per case, so the 500-case run is about $15.
+- Creative fix A (owner chose A over a guard retry): in the 27 dev worked
+  answers a creative recommendation appears exactly when a test is proposed
+  (6/6, 21/21); Sonnet left it out in 3 of 6. Rule 6 now asks for a creative
+  recommendation for every proposed test of a creative change (one-way only:
+  the reverse would overfit, since ~23 scored requests ask about creative
+  elements without a test and no sample covers them). New label-free
+  telemetry tests_without_creative. Measured (Sonnet, no cached replays):
+  dev 0.969 -> 0.978, creative 0.889 -> 1.000, evidence precision 0.919 ->
+  0.916 (noise level); holdout (aggregate) 0.958 -> 0.964, creative 0.900
+  -> 1.000; tests without creative: dev 3 -> 0, shadow 5 -> 0 with the same
+  7 proposed tests; shadow retries 3 -> 2. Kept. Who: owner; Claude built.

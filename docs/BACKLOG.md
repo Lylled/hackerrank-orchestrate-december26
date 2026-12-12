@@ -96,6 +96,14 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] Holdout guard tightened (session 3): wildcard paths and recursive grep that can reach the worked answers file are blocked (DECISIONS.md).
 - [ ] E3 finish: calibration write-up (Haiku 27 dev + Sonnet/Opus 5-case comparison, DECISIONS.md) and the Opus audit step for setup C.
 
+## 5e. Session 3 improvements (2026-12-12/13; freeze ~08:30 owner's time, audit build starts by ~07:00)
+- [x] Sonnet baseline on current code (dev 0.969, shadow clean, ~$0.03/case).
+- [x] I1 Creative fix A: dev 0.969 -> 0.978, creative 1.000, shadow tests without creative 5 -> 0 (DECISIONS.md).
+- [ ] I2 Evidence recall/precision (~0.92): inspect dev misses by record type.
+- [ ] I3 R5 rationale-quality check.
+- [ ] I4 X2 planted-injection case.
+- [ ] Setup-C Opus audit step (choices A/B/C pending owner).
+
 ## 6. Submission
 - [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
 - [ ] S2 Evaluator over full run → evaluation.md, usage_report.md.
