@@ -96,7 +96,7 @@ def decide(request: Request, llm: LLM, max_turns: int = 20) -> CaseResult:
             checked, last = check(data, request, box)
             partial = checked or partial
             if checked is not None and not last:
-                plan = finalize(checked, request)
+                plan = finalize(checked, request, box)
                 break
         violations += last
         events.append({"type": "guard", "violations": [v.__dict__ for v in last]})

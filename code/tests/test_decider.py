@@ -79,7 +79,8 @@ def test_three_failures_fallback() -> None:
     assert result.flagged is True and result.retries == 2
     assert len(result.violations) == 3
     assert result.plan.rationale.startswith("Flagged for review")
-    assert result.plan.evidence_refs_json == []
+    refs = [e.source_id for e in result.plan.evidence_refs_json]
+    assert "outcome-report_999999" not in refs and "made up" not in [e.detail for e in result.plan.evidence_refs_json]
 
 
 def test_unparseable_answer_is_schema_violation() -> None:

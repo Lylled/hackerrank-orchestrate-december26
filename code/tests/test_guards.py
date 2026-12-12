@@ -119,3 +119,42 @@ def test_fallback_names_violation_types() -> None:
     partial, violations = check(data, _req("case_01"), _box("case_01"))
     plan = fallback(_req("case_01"), violations, partial, _box("case_01"))
     assert plan.allocations_json == [] and "invalid_allocation" in plan.rationale
+
+
+def _report_ids(case_id: str, pairs: set[tuple[str, str]]) -> set[str]:
+    req, box = _req(case_id), _box(case_id)
+    ids = set()
+    for d in box.store.deliveries():
+        if (d["ad_id"], d["scope_id"]) in pairs and not d["is_peer"]:
+            for rep in (box.store.outcome_reports(d["delivery_id"]).get(req.success_event),
+                        box.store.secondary_reports(d["delivery_id"]).get(req.secondary_metric)):
+                if rep:
+                    ids.add(rep["report_id"])
+    return ids
+
+
+def test_finalize_fills_decision_metrics_for_eligible_pairs() -> None:
+    data = _sample_json("case_01")
+    expected_pairs = {(m["ad_variant_id"], m["scope"]["scope_id"]) for m in data["decision_metrics_json"]}
+    data["decision_metrics_json"] = []
+    plan, violations = check(data, _req("case_01"), _box("case_01"))
+    assert plan is not None and violations == []
+    final = finalize(plan, _req("case_01"), _box("case_01"))
+    assert {(m.ad_variant_id, m.scope.scope_id) for m in final.decision_metrics_json} == expected_pairs
+    worked = {(m["ad_variant_id"], m["scope"]["scope_id"]): m for m in _sample_json("case_01")["decision_metrics_json"]}
+    for m in final.decision_metrics_json:
+        assert m.primary.value == worked[(m.ad_variant_id, m.scope.scope_id)]["primary"]["value"]
+
+
+def test_finalize_adds_report_provenance_after_model_refs() -> None:
+    data = _sample_json("case_01")
+    data["evidence_refs_json"] = [{"source_id": "ab-test_01", "detail": "model's own citation"}]
+    plan, _ = check(data, _req("case_01"), _box("case_01"))
+    assert plan is not None
+    final = finalize(plan, _req("case_01"), _box("case_01"))
+    refs = [e.source_id for e in final.evidence_refs_json]
+    assert refs[0] == "ab-test_01" and len(refs) == len(set(refs))
+    pairs = {(m.ad_variant_id, m.scope.scope_id) for m in final.decision_metrics_json}
+    assert _report_ids("case_01", pairs) | {"case_01"} <= set(refs)
+    funded = {a.scope.scope_id for a in final.allocations_json}
+    assert funded <= set(refs)

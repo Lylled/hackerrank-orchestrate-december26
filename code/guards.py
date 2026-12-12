@@ -14,7 +14,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from calculators import allocation_errors, meets_limit, objective_metric, pooled
-from schemas import DecisionMetric, MetricBlock, Plan, ScopeRef, SecondaryBlock
+from schemas import DecisionMetric, EvidenceRef, MetricBlock, Plan, ScopeRef, SecondaryBlock
 from store import Request, all_source_ids
 from tools import ID_PATTERN, ToolBox
 
@@ -145,8 +145,9 @@ def check_test_costs(plan: Plan, request: Request) -> list[Violation]:
     return violations
 
 
-def finalize(plan: Plan, request: Request) -> Plan:
-    """Code-owned fields: unallocated budget and the test-budget fields derived from it."""
+def finalize(plan: Plan, request: Request, toolbox: ToolBox | None = None) -> Plan:
+    """Code-owned fields: unallocated budget and the test-budget fields derived from it; with a toolbox also the
+    decision metrics (every client pair in an eligible scope) and the provenance of those metrics in the evidence."""
     available = round(request.budget_usd - _allocated(plan), 2)
     comparisons = []
     for comp in plan.comparisons_json:
@@ -155,12 +156,57 @@ def finalize(plan: Plan, request: Request) -> Plan:
             comp = comp.model_copy(update={"available_for_test_usd": available,
                                            "fits_budget": extra["estimated_cost_usd"] <= available})
         comparisons.append(comp)
-    return plan.model_copy(update={"unallocated_budget_usd": available, "comparisons_json": comparisons})
+    update: dict[str, Any] = {"unallocated_budget_usd": available, "comparisons_json": comparisons}
+    if toolbox is not None:
+        metrics = computed_metrics(request, toolbox)
+        update["decision_metrics_json"] = metrics
+        update["evidence_refs_json"] = _merge_refs(plan.evidence_refs_json,
+                                                   provenance_refs(plan, request, toolbox, metrics))
+    return plan.model_copy(update=update)
+
+
+def _merge_refs(model_refs: list[EvidenceRef], code_refs: list[EvidenceRef]) -> list[EvidenceRef]:
+    merged, seen = list(model_refs), {r.source_id for r in model_refs}
+    for ref in code_refs:
+        if ref.source_id not in seen:
+            merged.append(ref)
+            seen.add(ref.source_id)
+    return merged
+
+
+def provenance_refs(plan: Plan, request: Request, toolbox: ToolBox, metrics: list[DecisionMetric]) -> list[EvidenceRef]:
+    """The records the computed metrics rest on: the request, every reported pair's outcome and secondary reports,
+    and the funded pairs' deliveries and scopes."""
+    store = toolbox.store
+    reported = {(m.ad_variant_id, m.scope.scope_id) for m in metrics}
+    funded = {(a.ad_variant_id, a.scope.scope_id) for a in plan.allocations_json}
+    refs = [EvidenceRef(source_id=request.case_id, detail="the request: budget, objective, secondary limit, cutoff")]
+    for d in sorted(store.deliveries(), key=lambda d: d["delivery_id"]):
+        pair = (d["ad_id"], d["scope_id"])
+        if d["is_peer"] or pair not in reported:
+            continue
+        where = f"{d['ad_id']} in {d['scope_id']}"
+        out = store.outcome_reports(d["delivery_id"]).get(request.success_event)
+        sec = store.secondary_reports(d["delivery_id"]).get(request.secondary_metric)
+        if out:
+            refs.append(EvidenceRef(source_id=out["report_id"], detail=f"{request.success_event} for {where}: "
+                                                                       f"{out['count']} ({out['status']})"))
+        if sec:
+            refs.append(EvidenceRef(source_id=sec["report_id"], detail=f"{request.secondary_metric} counts for "
+                                                                       f"{where} ({sec['status']})"))
+        if pair in funded:
+            refs.append(EvidenceRef(source_id=d["delivery_id"], detail=f"delivery of funded {where}: "
+                                                                       f"${d['spend_usd']} spend"))
+    for scope in sorted({s for _, s in funded}):
+        refs.append(EvidenceRef(source_id=scope, detail="eligible scope funded in this plan, with its spend cap"))
+    return refs
 
 
 def computed_metrics(request: Request, toolbox: ToolBox) -> list[DecisionMetric]:
-    """Decision metrics for every client ad x scope with deliveries, straight from the calculators."""
-    pairs = sorted({(d["ad_id"], d["scope_id"]) for d in toolbox.store.deliveries() if not d["is_peer"]})
+    """Decision metrics for every client ad x scope in an eligible scope, straight from the calculators."""
+    eligible = {s["scope_id"] for s in toolbox.store.scopes() if s["eligible"]}
+    pairs = sorted({(d["ad_id"], d["scope_id"]) for d in toolbox.store.deliveries()
+                    if not d["is_peer"] and d["scope_id"] in eligible})
     metrics = []
     for ad, scope in pairs:
         pool = _expected_pair(request, toolbox, ad, scope)
@@ -191,4 +237,4 @@ def fallback(request: Request, violations: list[Violation], partial: Plan | None
     plan = Plan(allocations_json=allocations, unallocated_budget_usd=0,
                 decision_metrics_json=computed_metrics(request, toolbox), creative_recommendations_json=[],
                 comparisons_json=[], evidence_refs_json=[], rationale=rationale)
-    return finalize(plan, request)
+    return finalize(plan, request, toolbox)
