@@ -14,6 +14,8 @@ def test_candidates_warn_about_text_rules() -> None:
     note = candidates(Store(_req("case_01")))["note"].lower()
     for words in ("request", "brief", "reservation", "creative", "deviations_from_suggestion"):
         assert words in note
+    # F-S v2: only an explicit rule justifies leaving the suggestion; a passing description of an ad is not one.
+    assert "explicit" in note and "not a restriction" in note and "otherwise use the suggestion" in note
 
 
 def test_prompt_asks_for_both_pairs_of_a_swap() -> None:
@@ -91,3 +93,41 @@ def test_by_ad_scope_primary_follows_objective() -> None:
     pair = next(p for p in perf["by_ad_scope"] if (p["ad_id"], p["scope_id"]) == ("ad_51", "scope_46"))
     assert pair["primary"]["name"] == "net_value" and pair["primary"]["value"] == 436.0
     assert pair["cost_per_outcome"]["value"] == 3.05
+
+
+def test_candidates_return_the_records_behind_each_pair() -> None:
+    """Fix A (evaluator finding): every report and delivery behind a pair's numbers is returned to the model."""
+    for case_id in ("case_01", "case_02", "case_03"):
+        store = Store(_req(case_id))
+        text = json.dumps(candidates(store))
+        req = store.request
+        for d in store.deliveries():
+            if d["is_peer"]:
+                continue
+            assert d["delivery_id"] in text
+            out = store.outcome_reports(d["delivery_id"]).get(req.success_event)
+            sec = store.secondary_reports(d["delivery_id"]).get(req.secondary_metric)
+            for rep in (out, sec):
+                if rep:
+                    assert rep["report_id"] in text, (case_id, rep["report_id"])
+
+
+def test_code_added_citations_pass_the_evaluator_after_get_candidates_only() -> None:
+    """A plan finalized by code cites only records the model received, even without get_performance."""
+    from evaluation.checks import run_checks
+    from guards import finalize
+    from schemas import Plan
+
+    for case_id in ("case_01", "case_02", "case_03"):
+        req = _req(case_id)
+        box = ToolBox(req)
+        for name in ("get_case_brief", "list_scopes", "get_candidates"):
+            box.call(name, {})
+        suggested = json.loads(box.trace[-1]["result"])["suggested_allocations"]
+        plan = Plan(allocations_json=suggested, unallocated_budget_usd=0, decision_metrics_json=[],
+                    creative_recommendations_json=[], comparisons_json=[], evidence_refs_json=[],
+                    rationale="Fund the suggested pairs; they are the cheapest confirmed pairs within the limit.")
+        plan = finalize(plan, req, box)
+        results = run_checks(req, plan, [{"type": "tool", **e} for e in box.trace])
+        citations = next(r for r in results if r["check"] == "citations")
+        assert citations["passed"], (case_id, citations["detail"])

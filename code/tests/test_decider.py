@@ -135,3 +135,14 @@ def test_answer_wrapped_in_a_list_is_accepted() -> None:
     data, error = parse_answer('```json\n[{"rationale": "x"}]\n```')
     assert error == "" and data == {"rationale": "x"}
     assert parse_answer('```json\n[{"a": 1}, {"b": 2}]\n```')[0] is None
+
+
+def test_tool_call_in_a_non_tool_use_stop_is_answered_with_a_tool_result() -> None:
+    """Bug (A/B run, case_339): a tool_use block in a turn that stopped for another reason (e.g. max_tokens) was
+    followed by a plain retry message, which the API rejects. Every tool_use must get its tool_result."""
+    call = ToolUseBlock(type="tool_use", id="t9", name="get_candidates", input={})
+    llm = ScriptedLLM([_retrieve_all("case_01"), _msg([call], "max_tokens"), _answer(_sample_json("case_01"))])
+    result = decide(_req("case_01"), llm)  # type: ignore[arg-type]
+    sent = llm.requests[2]["messages"][-1]["content"]
+    assert isinstance(sent, list) and sent[0]["type"] == "tool_result" and sent[0]["tool_use_id"] == "t9"
+    assert result.plan is not None

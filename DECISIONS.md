@@ -105,3 +105,77 @@ Format: date · what · why · who decided · measured result.
   unsupported_reason retries (10→9 on shadow) and caused one dev regression
   (case_04). Numbers in BACKLOG 5c. Who: owner approved trying it; Claude
   measured.
+- Task 12 evaluator built (session 2, 2026-12-12). Layer 1 code checks
+  (citations, cutoff, metrics, test_costs, comparisons, budget, allocations,
+  secondary_limit) reuse the guards' pure functions on the evaluator's own
+  read of the store; 0 of 27 dev worked answers fail a check. Layer 2 judge
+  has its own prompt, sees the request, a compact evidence bundle, the
+  decider's tool calls (names, inputs, ID counts; never its text), the checks
+  and the plan; max 4 tool turns of view_creative / get_video_segments /
+  calc_metrics. A failed check forces its dimension to fail; overall = worst
+  dimension. Calibration uses dev worked answers only. Who: Claude (rulings
+  in the ledger), plan approved by owner.
+- Evaluator calibration (Haiku judge, judge-only, no code checks): 103/103
+  broken plans flagged on the right dimension (over_cap 25/25, pending
+  secondary funded 24/24, wrong metric 27/27 fail; fake ID 27/27 flagged
+  but only 5 failed); with code checks all 103 fail. Worked answers: 2 pass,
+  24 partial, 1 fail. Partial reasons are mostly real gaps in the terse
+  worked answers (leftover budget not explained, a sub-question not
+  answered). The fail is case_04: the judge argues the request's "choose the
+  pickup ad" points to another ad than the worked answer funds. Flagged to
+  owner as a doubtful expected answer; not edited.
+- Opus judge cost: first 5-case Opus calibration stopped at its $3 cap
+  after 27 calls ($3.73 logged, parallel calls overshoot the guard) and saved
+  no rows. Median 24k input tokens per call, from the full performance view.
+  Fix: compact evidence bundle (prompt about 65k -> 37k characters on sample
+  cases), calibration keeps finished rows when stopped. Judge model for the
+  full run is an open owner decision. Who: Claude measured, disclosed.
+- Evaluator finding on the decider: in 2/27 dev and 4/50 shadow plans the
+  decider never called get_performance; finalize() then added provenance
+  citations for records the model never retrieved, and the evaluator's
+  citations check fails them. Not fixed; owner to decide. Who: Claude.
+- Judge model comparison (5 dev cases, worked plan + 4 broken copies each,
+  judge-only): all three models catch over_cap, pending secondary and wrong
+  metric 5/5; fake_id is failed by Opus 5/5, Sonnet 4/5, Haiku 1/5 (Haiku
+  grades it partial; the code check fails it anyway). Worked plans: Haiku
+  5 partial; Sonnet 2 partial / 3 fail; Opus 3 partial / 2 fail. Overall
+  agreement with Opus: Sonnet 21/25, Haiku 19/25. Cost per judge call:
+  Haiku $0.0035, Sonnet $0.053, Opus $0.125 (projected 500 cases: about
+  $2 / $28 / $65). All three judges read case_04's "choose the pickup ad"
+  as a creative restriction against the worked answer; Opus adds that under
+  that reading tomorrow's ad_15 ($5.85) would beat ad_13 ($6.20), which
+  gives the request's second question a purpose. Worked answer kept (never
+  edited); flagged to owner as genuinely ambiguous. Spend $4.45. Who:
+  owner asked for the comparison; Claude ran it.
+- Fix A measured (owner chose A, commit ec4eb73): evaluator citations check
+  fails 0 plans in all 12 A/B runs (6 shadow x 50, 6 dev x 27); before:
+  4/50 shadow and 2/27 dev. Who: owner chose; Claude built and measured.
+- F-S v2 A/B (owner asked for hard data): 3 runs with F-S v2 (rewritten
+  note + swap line) vs 3 without (both removed), Haiku, no cached replays,
+  both arms with fix A. Shadow means with/without: cases with a retry
+  6.3 / 9.0 (10,6,3 vs 11,4,12), cases with unsupported_reason 2.3 / 4.0,
+  departures from the suggestion listed clean on first try 9.3 / 7.3 of
+  about 12, schema slips 4.0 / 5.3, flagged 1 case / 0, cost equal. Dev:
+  headline 0.972 / 0.973, alloc_exact 1.000 / 0.988 (the one miss is
+  case_04 in a run without F-S, so F-S did not cause that regression).
+  Direction favours F-S on retries; ranges overlap. Owner decides.
+- Bug found by the A/B runs: a tool_use block in a turn that stopped for
+  another reason got a plain retry message instead of a tool_result (API
+  400, case_339 crashed once and succeeded on resume). Fixed in decider
+  and judge (judge also no longer leaves a call unanswered past its tool
+  budget; endless calls end in needs_review). Tests RED then GREEN.
+- F-S v2 kept (owner, from the 3+3 A/B data). Who: owner.
+- Judge stays on Anthropic models; no second provider (owner: focus on
+  testing and fixes with a measurable effect on results). B vs C (Sonnet
+  or Haiku for the 500 cases, Opus audit) still to choose. Who: owner.
+- Log guard hook (owner approved, after 5 missed log.txt entries): a
+  UserPromptSubmit hook records log.txt's size, a Stop hook blocks ending
+  the turn until log.txt has grown (or blocks if it is missing). A second
+  stop in the same turn is allowed so it cannot loop. It checks that an
+  entry exists, not its content. .claude/hooks/log_guard.py, 6 tests. Who:
+  owner approved; Claude built.
+- D6 judge setup C (owner): Haiku judges all 500 cases; Opus re-judges
+  every case Haiku fails or marks needs_review, plus a stratified random
+  sample of 30 of Haiku's other cases (spread over objectives and common
+  question templates) to measure the false-pass rate. Report the agreement
+  in evaluation.md. Estimated judging cost about $10. Who: owner.

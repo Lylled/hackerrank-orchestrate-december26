@@ -1,0 +1,90 @@
+{
+ "with F-S": [
+  {
+   "retry_cases": 10,
+   "unsupported_reason_cases": 4,
+   "departures": 12,
+   "departures_clean": 7,
+   "schema": 7,
+   "flagged": 0,
+   "citation_fails": 0,
+   "cost": 0.167,
+   "dev_headline": 0.9743,
+   "dev_alloc_exact": 1.0,
+   "dev_retries": 2,
+   "dev_citation_fails": 0
+  },
+  {
+   "retry_cases": 6,
+   "unsupported_reason_cases": 2,
+   "departures": 12,
+   "departures_clean": 9,
+   "schema": 3,
+   "flagged": 1,
+   "citation_fails": 0,
+   "cost": 0.154,
+   "dev_headline": 0.9739,
+   "dev_alloc_exact": 1.0,
+   "dev_retries": 2,
+   "dev_citation_fails": 0
+  },
+  {
+   "retry_cases": 3,
+   "unsupported_reason_cases": 1,
+   "departures": 13,
+   "departures_clean": 12,
+   "schema": 2,
+   "flagged": 0,
+   "citation_fails": 0,
+   "cost": 0.148,
+   "dev_headline": 0.9683,
+   "dev_alloc_exact": 1.0,
+   "dev_retries": 6,
+   "dev_citation_fails": 0
+  }
+ ],
+ "without F-S": [
+  {
+   "retry_cases": 11,
+   "unsupported_reason_cases": 8,
+   "departures": 13,
+   "departures_clean": 3,
+   "schema": 5,
+   "flagged": 0,
+   "citation_fails": 0,
+   "cost": 0.169,
+   "dev_headline": 0.975,
+   "dev_alloc_exact": 1.0,
+   "dev_retries": 2,
+   "dev_citation_fails": 0
+  },
+  {
+   "retry_cases": 4,
+   "unsupported_reason_cases": 2,
+   "departures": 12,
+   "departures_clean": 10,
+   "schema": 2,
+   "flagged": 0,
+   "citation_fails": 0,
+   "cost": 0.146,
+   "dev_headline": 0.9752,
+   "dev_alloc_exact": 1.0,
+   "dev_retries": 1,
+   "dev_citation_fails": 0
+  },
+  {
+   "retry_cases": 12,
+   "unsupported_reason_cases": 2,
+   "departures": 12,
+   "departures_clean": 9,
+   "schema": 9,
+   "flagged": 0,
+   "citation_fails": 0,
+   "cost": 0.152,
+   "dev_headline": 0.9678,
+   "dev_alloc_exact": 0.963,
+   "dev_retries": 2,
+   "dev_citation_fails": 0
+  }
+ ]
+}

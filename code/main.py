@@ -59,6 +59,51 @@ def cmd_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    from evaluation.main import evaluate_run, write_report
+
+    requests = load_requests(Path(args.requests))
+    if args.cases:
+        requests = [r for r in requests if r.case_id in set(args.cases.split(","))]
+    run_dir, model = Path(args.run), MODELS.get(args.model, args.model)
+    eval_dir = run_dir / f"eval_{args.model}"
+    sealed = default_sealed()
+    llm = LLM(model, eval_dir, args.max_usd, cache_dir=None if args.no_cache else RUNS_DIR / "llm_cache",
+              sealed=sealed)
+    verdicts = evaluate_run(run_dir, requests, llm, eval_dir, sealed, workers=args.workers,
+                            resume=not args.no_resume)
+    out = Path(args.out) if args.out else eval_dir / "evaluation.md"
+    write_report(verdicts, out, sealed, title=f"{run_dir.name}, judge {model}")
+    print(f"{len(verdicts)}/{len(requests)} verdicts, spent ${llm.spent_usd:.4f} this session; wrote {out}")
+    return 0 if len(verdicts) == len(requests) else 1
+
+
+def cmd_calibrate(args: argparse.Namespace) -> int:
+    from collections import Counter
+
+    from evaluation.calibration import run_calibration
+    from evaluation.devonly import dev_ids
+    from evaluation.scorer import expected_plans
+
+    ids = dev_ids()[: args.limit] if args.limit else dev_ids()  # never holdout worked answers
+    requests = [r for r in load_requests(DATA_DIR / "sample_marketing_requests.csv") if r.case_id in ids]
+    model = MODELS.get(args.model, args.model)
+    out_dir = RUNS_DIR / "calibration"
+    llm = LLM(model, out_dir, args.max_usd, cache_dir=RUNS_DIR / "llm_cache")
+    rows = run_calibration(requests, expected_plans(), llm, workers=args.workers)
+    (out_dir / f"{args.model}.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
+    worked = [r for r in rows if r["variant"] == "worked"]
+    print(f"worked plans ({len(worked)}): judge only {dict(Counter(r['judge_only'] for r in worked))}")
+    for name in sorted({r["variant"] for r in rows} - {"worked"}):
+        sel = [r for r in rows if r["variant"] == name]
+        print(f"{name} ({len(sel)}): judge alone flags the right dimension in "
+              f"{sum(r['judge_only_dimension'] in ('fail', 'partial') for r in sel)}, fails it in "
+              f"{sum(r['judge_only_dimension'] == 'fail' for r in sel)}; with code checks fail in "
+              f"{sum(r['with_checks'] == 'fail' for r in sel)}")
+    print(f"spent ${llm.spent_usd:.4f}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="main.py")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -77,6 +122,23 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--run", required=True, help="run directory with checkpoint.jsonl")
     q.add_argument("--split", choices=["dev", "holdout", "all", "shadow"], default="dev")
     q.set_defaults(func=cmd_score)
+    e = sub.add_parser("evaluate", help="run the evaluator (code checks + judge) over a decider run")
+    e.add_argument("--run", required=True, help="decider run directory")
+    e.add_argument("--requests", required=True)
+    e.add_argument("--model", default="evaluator", help=f"one of {sorted(MODELS)} or a model id")
+    e.add_argument("--max-usd", type=float, required=True)
+    e.add_argument("--out", default=None, help="evaluation.md path (default <run>/eval_<model>/evaluation.md)")
+    e.add_argument("--cases", default=None)
+    e.add_argument("--workers", type=int, default=4)
+    e.add_argument("--no-resume", action="store_true")
+    e.add_argument("--no-cache", action="store_true")
+    e.set_defaults(func=cmd_evaluate)
+    c = sub.add_parser("calibrate", help="judge dev worked plans and deliberately broken copies")
+    c.add_argument("--model", default="dev")
+    c.add_argument("--max-usd", type=float, required=True)
+    c.add_argument("--limit", type=int, default=0, help="first N dev cases only")
+    c.add_argument("--workers", type=int, default=4)
+    c.set_defaults(func=cmd_calibrate)
     args = parser.parse_args(argv)
     return int(args.func(args))
 

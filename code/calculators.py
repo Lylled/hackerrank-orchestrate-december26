@@ -154,10 +154,20 @@ def _efficiency(pool: dict[str, Any], request: Request) -> float:
 
 
 SUGGESTION_NOTE = (
-    "The suggestion uses the data only. It cannot see rules written in the request or brief, such as booking at "
-    "most one reservation or complete block at its signed amount, or a creative or placement restriction on which "
-    "ad may run. If such a rule applies, follow it, and list every ad x scope you changed in "
-    "deviations_from_suggestion with reason request_rule and the quote.")
+    "The suggestion applies the data rules only: eligibility, caps, ad limits, the secondary limit and the "
+    "objective. Leave it only for an explicit rule written in the request or brief that it cannot apply, such as "
+    "booking at most one reservation or a complete block at its signed amount, or a sign-off or creative rule "
+    "that says which ad may or may not run. A request that merely describes or names the ad it wants is not a "
+    "restriction: rank by the objective. If you leave it, list every ad x scope you changed in "
+    "deviations_from_suggestion with reason request_rule and the exact quote; otherwise use the suggestion.")
+
+
+def pair_evidence(store: Store, delivery_ids: list[str]) -> dict[str, list[str]]:
+    """The records behind a pair's numbers: its deliveries and their visible outcome and secondary reports."""
+    req = store.request
+    outcome = [r["report_id"] for d in delivery_ids if (r := store.outcome_reports(d).get(req.success_event))]
+    secondary = [r["report_id"] for d in delivery_ids if (r := store.secondary_reports(d).get(req.secondary_metric))]
+    return {"delivery_ids": delivery_ids, "outcome_report_ids": outcome, "secondary_report_ids": secondary}
 
 
 def candidates(store: Store) -> dict[str, Any]:
@@ -188,7 +198,7 @@ def candidates(store: Store) -> dict[str, Any]:
             reasons.append(f"secondary_fails_limit ({sec['value']} {req.secondary_operator} {req.secondary_limit_pct})")
         entry = {"ad_id": ad, "scope_id": scope, "primary": primary, "cost_per_outcome": pool["cost_per_outcome"],
                  "secondary": {**sec, "meets_limit": passes}, "spend_usd": pool["spend_usd"],
-                 "qualifying_outcomes": pool["outcomes"]}
+                 "qualifying_outcomes": pool["outcomes"], "evidence": pair_evidence(store, ids)}
         if reasons:
             excluded.append({**entry, "reasons": reasons})
         else:
