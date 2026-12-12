@@ -1,0 +1,68 @@
+# Backlog
+
+Status: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs owner decision.
+Keep items small. Add the eval score delta to an item when it is closed.
+
+## 0. Decisions needed before building
+- [?] D1 Architecture: decider + evaluator as two separate agents (owner's proposal) —
+      confirm the split of "model decides" vs "code computes" (see DECISIONS.md).
+- [?] D2 Model/provider and API key for the agents (which key, which models).
+- [?] D3 API cost cap for development and for the final 500-case run + evaluator.
+- [?] D4 CI scope: what runs on every push (deterministic tests, offline scoring)
+      vs. what runs on demand (LLM regression eval on the sample set).
+- [?] D5 Dev/holdout split of the 37 samples.
+
+## 1. Foundation (walking skeleton, target ≈ hour 4)
+- [ ] F1 Project layout under `code/` (config, schemas, prompts, tools, agent, io, eval), pyproject, ruff, mypy, pytest.
+- [ ] F2 Data access layer: load CSVs + all SQLite DBs; cutoff-aware queries (`reported_on <= as_of`, pending vs settled).
+- [ ] F3 Pydantic output schema matching problem_statement.md / output_json.md; CSV writer (UTF-8, LF, compact JSON, exact header).
+- [ ] F4 Trivial end-to-end run producing a VALID output.csv for samples (even all-unallocated) + format validator.
+- [ ] F5 Resumable runner: per-row JSONL checkpoint keyed by provider/model/case + prompt/config hash, `--no-resume`, quota-aware stop (TDD).
+- [ ] F6 LLM call log (input, output, model, tokens, latency) + response cache.
+
+## 2. Deterministic tools (TDD; "model extracts, code decides")
+- [ ] T1 get_request / get_brief (case row + campaign brief markdown).
+- [ ] T2 list_scopes(case): eligibility, scope caps, audience/market/language details.
+- [ ] T3 query_performance: delivery → outcome/secondary reports per (ad, scope), visible at cutoff; computed cost per outcome, rates with counts, status confirmed/pending/unavailable/partial_window.
+- [ ] T4 ad_limits lookup (effective/reported dates vs cutoff, spend caps, remaining capacity).
+- [ ] T5 ab_tests: arms → deliveries → pooled per-arm metrics; what varied / held fixed.
+- [ ] T6 video_segment_metrics: retention and CTA clicks per window.
+- [ ] T7 Creative inspection: ad copy/CTA; images; videos (ffmpeg keyframes with timestamps). Cache per media file.
+- [ ] T8 Peer benchmark lookup (comparable goal/audience/window check).
+- [ ] T9 Budget/allocation checker: caps, eligibility, budget reconciliation, unallocated = budget − allocations; test cost vs remaining budget; deadline feasibility.
+- [ ] T10 Net-value / max-outcomes calculators for non-CPA objectives.
+
+## 3. Decider agent
+- [ ] A1 Bounded tool-calling loop (iteration cap, token budget, tool errors returned as results).
+- [ ] A2 System prompt + tool descriptions in prompts.py (numbered escalation rules).
+- [ ] A3 Structured final plan → validate → enforce allowed values/IDs → retry ≤2 → flag for review.
+- [ ] A4 Hallucination guards: every cited source_id exists AND was retrieved in this case's trace; every metric value matches tool output; allocations only to eligible scopes and campaign ads.
+- [ ] A5 Escalation: unallocated budget with explicit "what would change the plan"; pending evidence handling.
+- [ ] A6 Creative recommendations + proposed A/B design (arms, varied, held_fixed, decision_rule, cost/fit/deadline).
+
+## 4. Evaluator agent
+- [ ] E1 Deterministic checks layer (schema, budget, caps, eligibility, cutoff, citation existence, metric recomputation).
+- [ ] E2 LLM judge agent with its own read-only tools: evidence / reasoning / decision verdict per case, with reasons.
+- [ ] E3 Calibrate the judge on samples (does it agree with worked plans? spot-check).
+- [ ] E4 evaluation.md generator (one verdict per scored case_id) + scored traces export.
+- [ ] E5 usage_report.md generator from the call log of the final run.
+
+## 5. Regression eval + CI
+- [ ] R1 Sample scorer vs sample_output.csv: per-field metrics (allocations exact/overlap, unallocated, metric values/status, meets_limit, comparison ids, evidence-ref recall/precision, creative refs).
+- [ ] R2 Scoreboard history (`code/evaluation/history/*.json`) + diff report vs previous run (better/worse per field, per case).
+- [ ] R3 GitHub Actions: ruff, mypy, pytest, format validation, offline scoring of committed run results.
+- [ ] R4 On-demand LLM regression run on dev samples; holdout only at milestones.
+- [ ] R5 Response-quality rubric (rationale specificity, consistency with decision).
+
+## 6. Submission
+- [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
+- [ ] S2 Evaluator over full run → evaluation.md, usage_report.md.
+- [ ] S3 README (setup, one command, architecture, comparisons, evaluator, nondeterminism).
+- [ ] S4 Package code.zip, chat_transcript.zip; checklist in engineering-guidelines §9.
+- [ ] S5 Interview brief.
+
+## Data observations (fill as found)
+- 500 scored cases, 30 campaigns, objectives: cost_per_outcome 418, net_value 52, max_confirmed_outcomes 30. No overlap between sample and scored case IDs.
+- Question templates repeat heavily (e.g. 44× "Where would the next spend…", 38× "A past campaign report looks stronger…", 30× "credits a single creative edit…").
+- Traps seen in samples: ineligible audience behind a headline number, pending secondary reports arriving after the deadline, signed ad limits, household vs individual counting, overseas/peer reports used as justification, values exactly at a limit, language mismatch.
+- 28 videos + images under dataset/media; ffmpeg is available.

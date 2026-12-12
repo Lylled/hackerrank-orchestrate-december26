@@ -1,0 +1,21 @@
+# Submission artifacts and transcript (kept out of version control per AGENTS.md / SUBMISSION.md)
+log.txt
+/output.csv
+code.zip
+chat_transcript.zip
+agent-trace.zip
+agent-trace/
+submission-stage/
+
+# Secrets
+.env
+
+# Generated files: checkpoints, LLM call logs, caches
+runs/
+.cache/
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
