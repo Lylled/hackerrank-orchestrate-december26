@@ -44,6 +44,8 @@ def parse_answer(text: str) -> tuple[dict[str, Any] | None, str]:
         data = json.loads(candidate)
     except json.JSONDecodeError as exc:
         return None, f"invalid JSON: {exc}"
+    if isinstance(data, list) and len(data) == 1:
+        data = data[0]  # a single plan wrapped in a list is a format slip, not a different answer
     if not isinstance(data, dict):
         return None, "the JSON must be one object"
     return data, ""

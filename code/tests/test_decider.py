@@ -128,3 +128,10 @@ def test_unproven_reason_keeps_plan_but_flags() -> None:
     assert {v.type for v in result.violations} == {"unsupported_reason"}
     assert [a.allocation_usd for a in result.plan.allocations_json][0] == 52
     assert not result.plan.rationale.startswith("Flagged for review")
+
+
+def test_answer_wrapped_in_a_list_is_accepted() -> None:
+    from decider import parse_answer
+    data, error = parse_answer('```json\n[{"rationale": "x"}]\n```')
+    assert error == "" and data == {"rationale": "x"}
+    assert parse_answer('```json\n[{"a": 1}, {"b": 2}]\n```')[0] is None

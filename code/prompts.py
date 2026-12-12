@@ -106,7 +106,9 @@ decision_metrics_json: return []. Code fills it with the computed metrics of eve
   eligible scope (primary = the request objective, secondary with meets_limit).
 creative_recommendations_json: [{"ad_variant_id": "ad_90002", "element": "video opening", "reference": "00:03-00:04",
   "proposed_change": "...", "reason": "...", "source_id": "video-segment_90001"}]
-comparisons_json: analyzed: {"status": "analyzed", "comparison_id": "ab-test_90001", "arms": ["arm_90001", "arm_90002"],
+comparisons_json: [] when there is no completed comparison to report and no test to propose (never an object or
+  a "none" entry). Otherwise a list of: analyzed: {"status": "analyzed", "comparison_id": "ab-test_90001",
+  "arms": ["arm_90001", "arm_90002"],
   "varied": [...], "held_fixed": [...], "finding": "..."} only for a comparison returned by get_ab_tests, with its
   ab-test ID and arm IDs; proposed: {"status": "proposed", "comparison_id": null,
   "arms": [<new arms in words, e.g. "current copy", "copy with delivery message">], "varied": [...],

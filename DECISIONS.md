@@ -56,3 +56,17 @@ Format: date · what · why · who decided · measured result.
   counts as weak exposure of the holdout to one aggregate statistic.
   From now on holdout cases are scored only in aggregate; nobody reads their
   per-case outputs. Who: Claude (ruling), reported to owner.
+- Holdout exposure note (2026-12-12): while diagnosing schema errors after
+  fix C, a scan of run traces was not limited to dev and printed the shape
+  of the model's comparisons_json (plus a rationale fragment) for holdout
+  cases case_10 and case_11. No worked answers were seen. Kept in the
+  holdout for now (exposure is to output format, not to answers); owner to
+  decide whether to drop them (holdout would become 8). Analysis scripts
+  now filter to dev before reading per-case data. Who: Claude, disclosed.
+- Fix results (Haiku, 37 samples, ~$0.20 each): A (candidates + suggested
+  fill) dev 0.882→0.893, holdout 0.908→0.880 (allocations up, metric-pair
+  and evidence recall down); A2 (code fills decision metrics + report
+  provenance) dev 0.971, holdout 0.983, allocations 27/27 and 10/10;
+  C (citation rules) tool-name citations 31→0, dev 0.960 / holdout 0.980
+  (one dev case invented a stress test again → fix B; new schema slips →
+  format rule). Who: owner approved fixes; Claude ran and measured.
