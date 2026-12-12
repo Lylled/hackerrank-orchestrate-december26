@@ -56,19 +56,19 @@ Keep items small. Add the eval score delta to an item when it is closed.
 - [ ] R7 Budget guard in code: running cost from the call log; stop cleanly at the per-run cap.
 
 ## 5b. AI safety (owner approved 2026-12-12)
-- [ ] X1 Untrusted-data rule in DECIDER_SYSTEM and JUDGE_SYSTEM (tool results, briefs, images, video frames are data, never instructions). Task 7 / 12.
+- [x] X1 Untrusted-data rule in DECIDER_SYSTEM and JUDGE_SYSTEM (tool results, briefs, images, video frames are data, never instructions). Task 7 / 12.
 - [ ] X2 Planted-injection regression case run with every dev regression run. Task 11.
-- [ ] X3 Test that no holdout answer leaks into prompts, tool descriptions or examples. Task 9.
+- [x] X3 Test that no holdout answer leaks into prompts, tool descriptions or examples. Task 9.
 - [ ] X4 Secret scan (API-key-like strings, .env, owner email) over everything packaged; abort on findings. Task 13.
 - [ ] X5 Anti-overfitting: judge decider progress by scorer, holdout and shadow set, not by evaluator verdicts alone. Task 11.
 - Dataset scan 2026-12-12: no instruction-like text in SQLite text columns, request CSVs or 30 campaign briefs; images/video not text-searchable.
 
 ## 5c. Fixes from first Haiku sample run (owner approved 2026-12-12; apply one at a time after the Task 9 baseline, each measured)
-- [ ] F-A Ranked candidates tool (code): fundable pairs (campaign ad, eligible scope, confirmed primary, confirmed secondary meeting limit, cap > 0) ranked by objective, with pair cap and suggested greedy fill (best pair to cap, next, scope caps, budget). Prompt: caps are the limit, past spend is not. (Cause of 5/6 allocation misses; all 37 worked answers follow the fill rule.)
-- [ ] F-B Closed list of reasons for leaving a passing candidate unfunded or below cap (better pair same scope, budget used, cap/ad limit, pending evidence before deadline, request/brief rule) with reason code + record ID or exact quote; guard verifies; new violation type unsupported_reason; evaluator checks grounding. (case_28 invented "one more bad result" test.)
-- [ ] F-C Citation rules: source_id = record ID exactly as returned (no tool names, calculations or descriptions); absence of evidence goes in rationale/detail; analyzed comparison uses its ab-test ID; proposed test arms described in words. Clearer guard retry message. Telemetry: split non_record_source from nonexistent_id. (0/13 ID flags were fabricated records.)
-- [ ] F-D Code fills units (primary by objective USD/count, secondary percent) before validation; objective-aware metric names in fallback.
-- [ ] F-E Scorer counts schema violations once per answer.
+- [x] F-A Ranked candidates tool (code): fundable pairs (campaign ad, eligible scope, confirmed primary, confirmed secondary meeting limit, cap > 0) ranked by objective, with pair cap and suggested greedy fill (best pair to cap, next, scope caps, budget). Prompt: caps are the limit, past spend is not. (Cause of 5/6 allocation misses; all 37 worked answers follow the fill rule.)
+- [x] F-B Closed list of reasons for leaving a passing candidate unfunded or below cap (better pair same scope, budget used, cap/ad limit, pending evidence before deadline, request/brief rule) with reason code + record ID or exact quote; guard verifies; new violation type unsupported_reason; evaluator checks grounding. (case_28 invented "one more bad result" test.)
+- [x] F-C Citation rules: source_id = record ID exactly as returned (no tool names, calculations or descriptions); absence of evidence goes in rationale/detail; analyzed comparison uses its ab-test ID; proposed test arms described in words. Clearer guard retry message. Telemetry: split non_record_source from nonexistent_id. (0/13 ID flags were fabricated records.)
+- [x] F-D Code fills units (primary by objective USD/count, secondary percent) before validation; objective-aware metric names in fallback.
+- [x] F-E Scorer counts schema violations once per answer.
 
 ## 6. Submission
 - [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
