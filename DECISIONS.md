@@ -105,3 +105,32 @@ Format: date · what · why · who decided · measured result.
   unsupported_reason retries (10→9 on shadow) and caused one dev regression
   (case_04). Numbers in BACKLOG 5c. Who: owner approved trying it; Claude
   measured.
+- Task 12 evaluator built (session 2, 2026-12-12). Layer 1 code checks
+  (citations, cutoff, metrics, test_costs, comparisons, budget, allocations,
+  secondary_limit) reuse the guards' pure functions on the evaluator's own
+  read of the store; 0 of 27 dev worked answers fail a check. Layer 2 judge
+  has its own prompt, sees the request, a compact evidence bundle, the
+  decider's tool calls (names, inputs, ID counts; never its text), the checks
+  and the plan; max 4 tool turns of view_creative / get_video_segments /
+  calc_metrics. A failed check forces its dimension to fail; overall = worst
+  dimension. Calibration uses dev worked answers only. Who: Claude (rulings
+  in the ledger), plan approved by owner.
+- Evaluator calibration (Haiku judge, judge-only, no code checks): 103/103
+  broken plans flagged on the right dimension (over_cap 25/25, pending
+  secondary funded 24/24, wrong metric 27/27 fail; fake ID 27/27 flagged
+  but only 5 failed); with code checks all 103 fail. Worked answers: 2 pass,
+  24 partial, 1 fail. Partial reasons are mostly real gaps in the terse
+  worked answers (leftover budget not explained, a sub-question not
+  answered). The fail is case_04: the judge argues the request's "choose the
+  pickup ad" points to another ad than the worked answer funds. Flagged to
+  owner as a doubtful expected answer; not edited.
+- Opus judge cost: first 5-case Opus calibration stopped at its $3 cap
+  after 27 calls ($3.73 logged, parallel calls overshoot the guard) and saved
+  no rows. Median 24k input tokens per call, from the full performance view.
+  Fix: compact evidence bundle (prompt about 65k -> 37k characters on sample
+  cases), calibration keeps finished rows when stopped. Judge model for the
+  full run is an open owner decision. Who: Claude measured, disclosed.
+- Evaluator finding on the decider: in 2/27 dev and 4/50 shadow plans the
+  decider never called get_performance; finalize() then added provenance
+  citations for records the model never retrieved, and the evaluator's
+  citations check fails them. Not fixed; owner to decide. Who: Claude.

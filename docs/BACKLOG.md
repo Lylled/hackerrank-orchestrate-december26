@@ -42,10 +42,10 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] A6 Creative recommendations + proposed A/B design (arms, varied, held_fixed, decision_rule, cost/fit/deadline).
 
 ## 4. Evaluator agent
-- [~] E1 Deterministic checks layer (schema, budget, caps, eligibility, cutoff, citation existence, metric recomputation).
-- [ ] E2 LLM judge agent with its own read-only tools: evidence / reasoning / decision verdict per case, with reasons.
-- [ ] E3 Calibrate the judge on samples (does it agree with worked plans? spot-check).
-- [ ] E4 evaluation.md generator (one verdict per scored case_id) + scored traces export.
+- [x] E1 Deterministic checks layer (schema, budget, caps, eligibility, cutoff, citation existence, metric recomputation).
+- [x] E2 LLM judge agent with its own read-only tools: evidence / reasoning / decision verdict per case, with reasons.
+- [~] E3 Calibrate the judge on samples (does it agree with worked plans? spot-check).
+- [~] E4 evaluation.md generator (one verdict per scored case_id) + scored traces export.
 - [ ] E5 usage_report.md generator from the call log of the final run.
 
 ## 5. Regression eval + CI
@@ -76,7 +76,9 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
   - shadow 50: unsupported_reason 10→9 (now swaps with neither pair listed), schema 3→6, nonexistent_id 1→0, retries 13→11 cases, flagged 0, $0.171.
   - dev 27: headline 0.974→0.968; alloc_exact 1.000→0.963 (case_04: the note led the model to read "choose the pickup ad" as a creative restriction and swap away from the suggested ad). Holdout 10: 0.985→0.983, alloc 10/10.
   - Verdict so far: did not reach its goal and caused one regression. Options for the owner: revert the note and keep the swap line; or move the swap instruction into the guard's retry message only; or accept retries (all recover, ~$0.003 each).
-- [ ] **OWNER REQUEST: after Task 12, show the owner numbers on how the F-S prompt fix succeeds** — shadow unsupported_reason count and retries (baseline 10 / 13 cases before F-S), dev and holdout headline and alloc_exact vs the pre-F-S baseline (dev 0.974 / 1.000, holdout 0.985 / 1.000), and the evaluator's verdict on whether the swapped allocations in those shadow cases are right.
+- [x] **OWNER REQUEST: after Task 12, show the owner numbers on how the F-S prompt fix succeeds** — shadow unsupported_reason count and retries (baseline 10 / 13 cases before F-S), dev and holdout headline and alloc_exact vs the pre-F-S baseline (dev 0.974 / 1.000, holdout 0.985 / 1.000), and the evaluator's verdict on whether the swapped allocations in those shadow cases are right.
+
+- F-S numbers reported to owner (session 2): rerun with unchanged code gave shadow unsupported_reason 2 (was 9 on the first F-S run, 10 before F-S), retries 8 cases; dev 0.974 / alloc 1.000, holdout 0.982 / alloc 1.000. Run-to-run noise is as large as the F-S effect. Haiku judge: all 13 shadow plans that depart from the suggestion are correct on decision (9 pass, 4 partial, 0 fail). Keep/revert still owner's call.
 
 ## 6. Submission
 - [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
