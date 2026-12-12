@@ -134,3 +134,16 @@ Format: date · what · why · who decided · measured result.
   decider never called get_performance; finalize() then added provenance
   citations for records the model never retrieved, and the evaluator's
   citations check fails them. Not fixed; owner to decide. Who: Claude.
+- Judge model comparison (5 dev cases, worked plan + 4 broken copies each,
+  judge-only): all three models catch over_cap, pending secondary and wrong
+  metric 5/5; fake_id is failed by Opus 5/5, Sonnet 4/5, Haiku 1/5 (Haiku
+  grades it partial; the code check fails it anyway). Worked plans: Haiku
+  5 partial; Sonnet 2 partial / 3 fail; Opus 3 partial / 2 fail. Overall
+  agreement with Opus: Sonnet 21/25, Haiku 19/25. Cost per judge call:
+  Haiku $0.0035, Sonnet $0.053, Opus $0.125 (projected 500 cases: about
+  $2 / $28 / $65). All three judges read case_04's "choose the pickup ad"
+  as a creative restriction against the worked answer; Opus adds that under
+  that reading tomorrow's ad_15 ($5.85) would beat ad_13 ($6.20), which
+  gives the request's second question a purpose. Worked answer kept (never
+  edited); flagged to owner as genuinely ambiguous. Spend $4.45. Who:
+  owner asked for the comparison; Claude ran it.
