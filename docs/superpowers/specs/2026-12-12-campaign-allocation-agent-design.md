@@ -1,6 +1,6 @@
 # Campaign allocation agent + independent evaluator — design
 
-Status: draft for owner approval · 2026-12-12 · Owner decisions marked **(owner)**,
+Status: approved by owner 2026-12-12 (incl. CI workflow file) · 2026-12-12 · Owner decisions marked **(owner)**,
 Claude's calls marked **(Claude)**.
 
 ## 1. Intent
@@ -150,7 +150,16 @@ change it). Final answer as structured JSON (Pydantic).
 ### 5.5 Regression eval, scoreboard, CI
 - Sample set split **(Claude)**: dev = 27 cases (includes the 10 spike cases),
   holdout = 10 cases chosen once with a fixed seed, stratified by objective;
-  holdout only at milestones.
+  holdout only at milestones. Only the 37 samples have worked answers, so a
+  larger labelled holdout would starve the dev set.
+- Unlabelled shadow set **(owner asked; Claude's design)**: 50 scored cases from
+  the 500, chosen once with a fixed seed, stratified by objective and question
+  opening. A rough check found that none of the 500 scored questions open like
+  any sample question, so samples alone don't show how the agent handles the
+  scored question types. Run with Haiku (~$0.25) at milestones; measured without labels: guard
+  violations / hallucinations by type, retries, flagged rows, crashes, cost, and
+  (at milestones) evaluator verdicts. No labels are invented for these cases and
+  nothing is hardcoded from them.
 - Scorer vs worked plans, per field: allocation exact / pair overlap / amount
   error, unallocated match, metric value + status + meets_limit accuracy,
   comparison status/ID match, proposed-test presence agreement, evidence-ref

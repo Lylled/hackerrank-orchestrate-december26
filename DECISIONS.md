@@ -31,3 +31,8 @@ Format: date · what · why · who decided · measured result.
   evaluator (different, stronger model than the decider). Why: spike showed
   equal allocations across models, richer judgment on Sonnet/Opus, and Opus as
   decider would consume most of the USD 100 cap. Who: owner.
+- Design doc approved incl. .github/workflows/ci.yml. Who: owner.
+- Holdout: 10 of the 37 labelled samples (stratified, fixed seed) + an
+  unlabelled 50-case shadow set from the 500 scored cases for label-free
+  robustness checks (no sample question opening matches any scored one). Who: owner asked,
+  Claude designed.
