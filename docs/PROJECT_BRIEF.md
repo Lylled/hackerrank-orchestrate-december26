@@ -48,7 +48,7 @@ Two separate parts:
   exist and were retrieved; numbers computed in code; clear escalation reasons).
 - Response quality counts, not just schema validity (rationale, findings, briefs).
 - Major decisions: owner decides from 2–3 options with tradeoffs.
-- Replies to the owner in standard written Finnish; code, docs, prompts, commits in English.
+- Work in English for the whole project: replies to the owner, code, docs, prompts, commits.
 
 ## API cost constraint
 To be agreed after the architecture is chosen — see DECISIONS.md once set.
