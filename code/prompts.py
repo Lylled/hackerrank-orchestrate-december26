@@ -90,6 +90,8 @@ Rules:
 6. Use completed A/B comparisons to say what they support; credit a specific element only if the comparison varied
    that element alone. Propose a test or a new creative only when the request asks for one or when its result would
    change the funding decision. When the request gives test prices or dates, call calc_test_cost and copy its fields.
+   Every proposed test of a creative change also gets a creative_recommendations_json entry for that change: the ad
+   it starts from, the element, the exact change the new arm makes and, where one exists, the record behind it.
 7. Call view_creative when a creative detail could change what you fund, edit or test; cite exact timestamps, image
    details or copy lines.
 8. Budget you cannot support stays unallocated (code computes unallocated_budget_usd). Say what evidence would change

@@ -105,6 +105,12 @@ def _git_commit() -> str:
         return "unknown"
 
 
+def _test_without_creative(plan: Plan) -> bool:
+    """Label-free telemetry: a proposed test should name the creative change it tests (every worked answer does)."""
+    proposed = any(getattr(c, "status", None) == "proposed" for c in plan.comparisons_json)
+    return proposed and not plan.creative_recommendations_json
+
+
 def summarize(run_dir: Path, split: str, case_ids: list[str], history_dir: Path | None = HISTORY_DIR,
               labelled: bool = True) -> dict[str, Any]:
     results = load_results(run_dir)
@@ -123,7 +129,8 @@ def summarize(run_dir: Path, split: str, case_ids: list[str], history_dir: Path 
         "fields": means, "flagged": sum(r.flagged for r in picked), "retries": sum(r.retries for r in picked),
         "violations_by_type": dict(sorted(Counter(v.type for r in picked for v in r.violations).items())),
         "cost_usd": round(sum(r.cost_usd for r in picked), 4), "usage": dict(usage),
-        "seconds_mean": round(sum(r.seconds for r in picked) / len(picked), 1) if picked else 0.0}
+        "seconds_mean": round(sum(r.seconds for r in picked) / len(picked), 1) if picked else 0.0,
+        "tests_without_creative": sum(_test_without_creative(r.plan) for r in picked)}
     if split != "holdout":  # holdout history is aggregate-only: no per-case scores are ever written for it
         summary["cases"] = cases
     if history_dir is not None:
@@ -151,7 +158,7 @@ def diff(prev: dict[str, Any], cur: dict[str, Any], per_case: bool = True) -> st
     pv, cv = prev.get("violations_by_type", {}), cur.get("violations_by_type", {})
     for t in sorted(set(pv) | set(cv)):
         rows.append((f"v:{t}", pv.get(t, 0), cv.get(t, 0)))
-    for k in ("flagged", "retries", "cost_usd"):
+    for k in ("flagged", "retries", "cost_usd", "tests_without_creative"):
         rows.append((f"v:{k}", prev.get(k, 0), cur.get(k, 0)))
     for f, a, b in rows:
         lines.append(f"| {f} | {a:.3f} | {b:.3f} | {_arrow(f, a, b)} |")
