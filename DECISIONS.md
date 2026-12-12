@@ -18,3 +18,11 @@ Format: date · what · why · who decided · measured result.
 - log.txt handoff: send to owner as a file when they say they are changing sessions. Who: owner.
 - Hard API cost cap: USD 100 total for the whole project (dev + final run +
   evaluator). Who: owner. Split and model setup pending owner approval.
+- Model check spike (10 sample cases, identical tools/prompt, effort medium):
+  all three models matched every worked allocation and unallocated amount;
+  cost per case Haiku 5.5 $0.005, Sonnet 5.5 $0.059, Opus 5.5 $0.156
+  (500-case decider estimates $2 / $29 / $78). Sonnet/Opus write richer
+  rationale and creative/test reasoning but over-propose tests where the worked
+  plan has none; Sonnet invented one comparison ID ("none_available").
+  Spend ~$2.20. Details: docs/model_check_2026-12-12.md. Who ran: Claude.
+  Model choice pending owner decision.
