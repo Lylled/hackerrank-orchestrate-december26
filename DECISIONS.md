@@ -168,3 +168,9 @@ Format: date · what · why · who decided · measured result.
 - Judge stays on Anthropic models; no second provider (owner: focus on
   testing and fixes with a measurable effect on results). B vs C (Sonnet
   or Haiku for the 500 cases, Opus audit) still to choose. Who: owner.
+- Log guard hook (owner approved, after 5 missed log.txt entries): a
+  UserPromptSubmit hook records log.txt's size, a Stop hook blocks ending
+  the turn until log.txt has grown (or blocks if it is missing). A second
+  stop in the same turn is allowed so it cannot loop. It checks that an
+  entry exists, not its content. .claude/hooks/log_guard.py, 6 tests. Who:
+  owner approved; Claude built.
