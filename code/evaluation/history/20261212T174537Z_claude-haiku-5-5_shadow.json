@@ -1,0 +1,28 @@
+{
+ "timestamp": "2026-12-12T17:45:37Z",
+ "commit": "a333b61",
+ "model": "claude-haiku-5-5",
+ "split": "shadow",
+ "run_dir": "../runs/shadow",
+ "n_cases": 50,
+ "missing": 0,
+ "headline": null,
+ "fields": {},
+ "flagged": 0,
+ "retries": 13,
+ "violations_by_type": {
+  "nonexistent_id": 1,
+  "schema": 3,
+  "unsupported_reason": 10
+ },
+ "cost_usd": 0.1639,
+ "usage": {
+  "calls": 205,
+  "input": 536,
+  "output": 168056,
+  "cache_write": 504829,
+  "cache_read": 1673851
+ },
+ "seconds_mean": 14.4,
+ "cases": {}
+}
