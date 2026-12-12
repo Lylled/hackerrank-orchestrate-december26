@@ -166,7 +166,9 @@ def check_test_costs(plan: Plan, request: Request) -> list[Violation]:
 
 def finalize(plan: Plan, request: Request, toolbox: ToolBox | None = None) -> Plan:
     """Code-owned fields: unallocated budget and the test-budget fields derived from it; with a toolbox also the
-    decision metrics (every client pair in an eligible scope) and the provenance of those metrics in the evidence."""
+    decision metrics (every client pair in an eligible scope) and the provenance of those metrics in the evidence,
+    the ad behind each creative recommendation, and no citations of ineligible scopes (the rationale explains those;
+    worked answers never cite them)."""
     available = round(request.budget_usd - _allocated(plan), 2)
     comparisons = []
     for comp in plan.comparisons_json:
@@ -179,9 +181,18 @@ def finalize(plan: Plan, request: Request, toolbox: ToolBox | None = None) -> Pl
     if toolbox is not None:
         metrics = computed_metrics(request, toolbox)
         update["decision_metrics_json"] = metrics
-        update["evidence_refs_json"] = _merge_refs(plan.evidence_refs_json,
-                                                   provenance_refs(plan, request, toolbox, metrics))
+        merged = _merge_refs(plan.evidence_refs_json, provenance_refs(plan, request, toolbox, metrics)
+                             + creative_ad_refs(plan, toolbox))
+        ineligible = {s["scope_id"] for s in toolbox.store.scopes() if not s["eligible"]}
+        update["evidence_refs_json"] = [r for r in merged if r.source_id not in ineligible]
     return plan.model_copy(update=update)
+
+
+def creative_ad_refs(plan: Plan, toolbox: ToolBox) -> list[EvidenceRef]:
+    """The ad record behind each creative recommendation, only if the model retrieved it in this case."""
+    ads = dict.fromkeys(c.ad_variant_id for c in plan.creative_recommendations_json)
+    return [EvidenceRef(source_id=ad, detail=f"{ad}: the creative the recommendation changes")
+            for ad in ads if ad in toolbox.retrieved_ids]
 
 
 def _merge_refs(model_refs: list[EvidenceRef], code_refs: list[EvidenceRef]) -> list[EvidenceRef]:

@@ -121,9 +121,10 @@ comparisons_json: [] when there is no completed comparison to report and no test
   "held_fixed": [...], "decision_rule": "..."} plus estimated_cost_usd,
   available_for_test_usd, fits_budget and fits_deadline from calc_test_cost when prices or dates are given.
 evidence_refs_json: [{"source_id": "secondary-report_90001", "detail": "what it supports"}]. Cite the records your
-  reasoning relies on beyond the metrics (comparisons, ad limits, video segments, creatives, scopes you excluded and
-  why). Code adds the request, the outcome and secondary reports behind every computed metric, and the funded
-  deliveries and scopes.
+  reasoning relies on beyond the metrics (comparisons, ad limits, video segments, creatives, eligible scopes you
+  left unfunded and why). Explain ineligible scopes in the rationale; do not cite them. Code adds the request, the
+  outcome and secondary reports behind every computed metric, the funded deliveries and scopes, and the ad behind
+  each creative recommendation.
 deviations_from_suggestion: [] when you follow the suggestion, else [{"ad_variant_id": "ad_90001", "scope_id":
   "scope_90001", "reason": "request_rule", "quote": "..."}] (one entry per changed ad x scope; not part of the output).
 rationale: 1-3 sentences on how the plan meets the objective, budget and secondary limit, naming the deciding

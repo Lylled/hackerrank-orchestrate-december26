@@ -203,3 +203,40 @@ def test_null_test_budget_fields_are_left_to_code() -> None:
     final = finalize(plan, _req("case_636"))
     fixed = next(c for c in final.comparisons_json if c.status == "proposed")
     assert isinstance((fixed.model_extra or {})["fits_budget"], bool)
+
+
+def _ineligible_scope(case_id: str) -> str:
+    return next(s["scope_id"] for s in _box(case_id).store.scopes() if not s["eligible"])
+
+
+def test_finalize_drops_ineligible_scope_citations() -> None:
+    """Worked answers never cite ineligible scopes (0 of 48 dev scope citations); the rationale explains them."""
+    data = _sample_json("case_04")
+    ineligible = _ineligible_scope("case_04")
+    data["evidence_refs_json"].append({"source_id": ineligible, "detail": "excluded: not eligible"})
+    plan, _ = check(data, _req("case_04"), _box("case_04"))
+    assert plan is not None
+    refs = {e.source_id for e in finalize(plan, _req("case_04"), _box("case_04")).evidence_refs_json}
+    assert ineligible not in refs
+    assert {a.scope.scope_id for a in plan.allocations_json} <= refs
+
+
+def test_finalize_cites_ad_of_creative_recommendation_when_retrieved() -> None:
+    data = _sample_json("case_01")
+    ad = data["creative_recommendations_json"][0]["ad_variant_id"]
+    data["evidence_refs_json"] = [r for r in data["evidence_refs_json"] if r["source_id"] != ad]
+    plan, _ = check(data, _req("case_01"), _box("case_01"))
+    assert plan is not None
+    refs = [e.source_id for e in finalize(plan, _req("case_01"), _box("case_01")).evidence_refs_json]
+    assert refs.count(ad) == 1
+
+
+def test_finalize_skips_ad_the_model_never_retrieved() -> None:
+    data = _sample_json("case_01")
+    ad = data["creative_recommendations_json"][0]["ad_variant_id"]
+    data["evidence_refs_json"] = [r for r in data["evidence_refs_json"] if r["source_id"] != ad]
+    plan, _ = check(data, _req("case_01"), _box("case_01"))
+    assert plan is not None
+    bare = ToolBox(_req("case_01"))
+    bare.call("list_scopes", {})
+    assert ad not in {e.source_id for e in finalize(plan, _req("case_01"), bare).evidence_refs_json}
