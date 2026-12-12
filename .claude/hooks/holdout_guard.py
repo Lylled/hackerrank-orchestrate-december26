@@ -102,24 +102,41 @@ def wildcard_reason(text: str) -> str | None:
     return None
 
 
+GREPS = {"grep", "egrep", "fgrep"}
+
+
+def _grep_args(tokens: list[str]) -> tuple[list[str], bool] | None:
+    """(arguments after the grep word, whether it searches recursively) for grep/egrep/fgrep or `git grep`."""
+    for i, token in enumerate(tokens):
+        if token == "grep" and (tokens[i - 1:i] == ["git"] or tokens[max(i - 3, 0):i - 1] == ["git", "-C"]):
+            return tokens[i + 1:], True  # git grep always searches the whole tree (tracked files, ignores .ignore)
+        if token in GREPS:
+            args = tokens[i + 1:]
+            return args, any(a == "--recursive" or bool(re.fullmatch(r"-[A-Za-z]+", a) and set(a) & {"r", "R"})
+                             for a in args)
+    return None
+
+
 def recursive_grep_reason(command: str) -> str | None:
-    """`grep -r` over the repository root or dataset/ (or with no path, which means the current folder) prints
-    lines of the worked answers file. Grep inside code/, docs/ etc. stays allowed."""
+    """A recursive grep (grep/egrep/fgrep -r, or git grep) over the repository root or dataset/ (no path means
+    the current folder; `*` and `..` paths count as the root) prints lines of the worked answers file. Grep
+    inside code/, docs/ etc. stays allowed."""
     for segment in re.split(r"&&|\|\||[;|\n]", command):
         try:
             tokens = shlex.split(segment)
         except ValueError:
             tokens = segment.split()
-        if "grep" not in tokens:
+        found = _grep_args(tokens)
+        if found is None or not found[1]:
             continue
-        args = tokens[tokens.index("grep") + 1:]
-        recursive = any(a == "--recursive" or (re.fullmatch(r"-[A-Za-z]+", a) and set(a) & {"r", "R"})
-                        for a in args)
-        if not recursive:
-            continue
-        paths = [a.removeprefix("./").rstrip("/") for a in args if not a.startswith("-")][1:] or ["."]
-        if any(p in ANSWER_DIRS for p in paths):
-            return "the worked answers file (recursive grep over a folder that holds it; name a subfolder)"
+        args = found[0]
+        if "--" in args:
+            paths = args[args.index("--") + 1:]
+        else:
+            paths = [a for a in args if not a.startswith("-")][1:]
+        for p in [a.removeprefix("./").rstrip("/") for a in paths] or ["."]:
+            if p in ANSWER_DIRS or p == "*" or re.fullmatch(r"\.\.(/\.\.)*", p):
+                return "the worked answers file (recursive grep over a folder that holds it; name a subfolder)"
     return None
 
 

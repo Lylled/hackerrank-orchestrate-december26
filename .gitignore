@@ -21,3 +21,7 @@ __pycache__/
 .pytest_cache/
 .superpowers/
 .claude/log_guard_state.json
+
+# egm-lite working files (engineering-guidelines section 9)
+egm_lite_checklist.md
+egm_lite_alternatives.md

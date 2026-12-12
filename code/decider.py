@@ -84,6 +84,8 @@ def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | N
     violations: list[Violation] = []
     last: list[Violation] = []
     partial: Plan | None = None
+    # Latest draft with only soft/style problems: kept even if a later retry comes back worse.
+    acceptable: tuple[Plan, list[Violation]] | None = None
     plan: Plan | None = None
     retries = turns = 0
 
@@ -112,6 +114,8 @@ def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | N
             if checked is not None and not last:
                 plan = finalize(checked, request, box)
                 break
+            if checked is not None and all(v.type in SOFT | STYLE for v in last):
+                acceptable = (checked, last)
         violations += _one_schema_per_answer(last)
         events.append({"type": "guard", "violations": [v.__dict__ for v in last]})
         if retries >= MAX_RETRIES:
@@ -120,9 +124,9 @@ def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | N
         problems = "\n".join(f"- {v.type}: {v.detail}" for v in last)
         messages.append({"role": "user", "content": DECIDER_RETRY.format(problems=problems)})
 
-    flagged = plan is None and not (last and all(v.type in STYLE for v in last))
-    if plan is None and partial is not None and last and all(v.type in SOFT | STYLE for v in last):
-        plan = finalize(partial, request, box)
+    flagged = plan is None and not (acceptable and all(v.type in STYLE for v in acceptable[1]))
+    if plan is None and acceptable is not None:
+        plan = finalize(acceptable[0], request, box)
         events.append({"type": "kept_flagged" if flagged else "kept",
                        "reason": "only soft or style violations left after retries"})
     elif plan is None:

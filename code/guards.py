@@ -59,7 +59,8 @@ def check(plan_json: dict[str, Any], request: Request, toolbox: ToolBox) -> tupl
     return plan, violations
 
 
-# Anchored to the worked answers (median 3 sentences, longest 249 characters) with headroom for multi-part requests.
+# Anchored to the 27 dev worked answers (median 3 sentences, at most 4, longest 249 characters) with headroom for
+# multi-part requests; holdout answers are never used to set or test this rule.
 MAX_RATIONALE_SENTENCES = 4
 MAX_RATIONALE_CHARS = 450
 

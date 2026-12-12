@@ -54,6 +54,12 @@ def load_verdicts(eval_dir: Path, model: str | None = None, chash: str | None = 
     return verdicts
 
 
+def requested_verdicts(eval_dir: Path, model: str, requests: list[Request]) -> dict[str, Verdict]:
+    """A judge's verdicts from its current configuration, for the requested cases only (input to the audit)."""
+    wanted = {r.case_id for r in requests}
+    return {c: v for c, v in load_verdicts(eval_dir, model, judge_config_hash(model)).items() if c in wanted}
+
+
 def evaluate_run(run_dir: Path, requests: list[Request], llm: LLM, eval_dir: Path, sealed: frozenset[str],
                  workers: int = 4, resume: bool = True) -> dict[str, Verdict]:
     """One verdict per request that has a decider result; stops cleanly at the spend cap or a quota error."""

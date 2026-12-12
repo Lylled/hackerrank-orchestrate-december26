@@ -60,3 +60,10 @@ def test_usage_report_has_retry_and_hallucination_telemetry(tmp_path: Path) -> N
 
 def test_usage_report_never_names_sealed_cases(tmp_path: Path) -> None:
     assert "case_02" not in usage_report(_fake_run(tmp_path), cap_usd=100)
+
+
+def test_decider_cost_per_case_comes_from_paid_calls(tmp_path: Path) -> None:
+    """egm-lite finding 3: per-case cost must agree with the call log (cached replays $0), not with the token
+    counts a cached response still carries."""
+    text = usage_report(_fake_run(tmp_path), cap_usd=100)
+    assert "Decider cost per case: $0.0300 over 2 cases." in text

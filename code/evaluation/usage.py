@@ -65,7 +65,7 @@ def _telemetry(run_dir: Path) -> list[str]:
              "unsupported_reason; format and style: schema, missing_rationale, rationale_too_long.", "",
              "| type | count |", "|---|---|"]
     lines += [f"| {t} | {n} |" for t, n in sorted(violations.items())] or ["| none | 0 |"]
-    decider_cost = sum(r.cost_usd for r in results)
+    decider_cost = sum(call.get("cost_usd", 0.0) for call in _calls(run_dir))  # paid calls; cached replays are $0
     if results:
         lines += ["", f"Decider cost per case: ${decider_cost / len(results):.4f} over {len(results)} cases."]
     return lines
