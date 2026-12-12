@@ -119,3 +119,21 @@ def test_calibration_rows_cover_worked_and_broken_plans_judge_only() -> None:
     assert worked["judge_only"] == "pass" and worked["with_checks"] == "pass"
     broken = next(r for r in rows if r["variant"] == "fake_id")
     assert broken["judge_only"] == "pass" and broken["with_checks"] == "fail"  # code catches what the judge missed
+
+
+def test_calibration_keeps_finished_rows_when_the_spend_cap_stops_it() -> None:
+    from test_decider import ScriptedLLM
+    from test_judge import _verdict
+
+    from evaluation.calibration import run_calibration
+    from llm import BudgetExceeded
+
+    class CappedLLM(ScriptedLLM):
+        def create(self, *args: Any, **kwargs: Any) -> Any:
+            if len(self.requests) >= 2:
+                raise BudgetExceeded("cap")
+            return super().create(*args, **kwargs)
+
+    rows = run_calibration([_req("case_01")], {"case_01": _worked("case_01")}, CappedLLM(repeat=_verdict()),  # type: ignore[arg-type]
+                           workers=1)
+    assert [r["variant"] for r in rows][:1] == ["worked"] and len(rows) == 2

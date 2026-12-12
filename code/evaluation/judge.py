@@ -57,8 +57,43 @@ class Verdict(BaseModel):
     seconds: float = 0.0
 
 
+def _scope_label(scope: dict[str, Any] | None) -> str:
+    keys = ("country", "region", "audience", "platform", "age_band", "language")
+    return "/".join(str(scope.get(k)) for k in keys) if scope else "?"
+
+
+def _reports(reports: dict[str, Any], kind: str) -> list[str]:
+    out = []
+    for name, rep in reports.items():
+        value = rep.get("count") if kind == "outcome" else f"{rep.get('numerator')}/{rep.get('denominator')}"
+        definition = str(rep.get("measurement_definition") or "")[:140]
+        out.append(f"{name} {rep['report_id']} {value} {rep['status']} ({definition})")
+    return out
+
+
+def compact_performance(result: str) -> str:
+    """One line per delivery with every report ID, count, status and definition; pooled pairs unchanged."""
+    data = json.loads(result)
+    lines = []
+    for d in data.get("deliveries", []):
+        who = "PEER " if d.get("is_peer") else ""
+        lines.append(f"{who}{d['delivery_id']} {d['ad_id']} {d['scope_id']} [{_scope_label(d.get('scope'))}] "
+                     f"{d.get('delivery_date')} spend ${d['spend_usd']} impr {d.get('impressions')} clicks "
+                     f"{d.get('clicks')} | " + "; ".join(_reports(d.get("outcome_events") or {}, "outcome")
+                                                        + _reports(d.get("secondary_metrics") or {}, "secondary")))
+    pairs = json.dumps(data.get("by_ad_scope", []), separators=(",", ":"))
+    return "deliveries:\n" + "\n".join(lines) + f"\nby_ad_scope (client ad x scope, pooled):\n{pairs}"
+
+
 def bundle_text(box: ToolBox) -> str:
     results = {e["tool"]: e["result"] for e in box.trace if e["tool"] in BUNDLE_TOOLS}
+    for name, text in results.items():  # compact separators; the request is sent separately
+        data = json.loads(text)
+        if name == "get_case_brief":
+            data = {"campaign_brief": data.get("campaign_brief")}
+        results[name] = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+    if "get_performance" in results:
+        results["get_performance"] = compact_performance(results["get_performance"])
     return "\n".join(f"[{name}]\n{results[name]}" for name in BUNDLE_TOOLS if name in results)
 
 

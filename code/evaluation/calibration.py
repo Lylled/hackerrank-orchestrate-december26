@@ -8,7 +8,7 @@ from typing import Any
 from calculators import allowed_caps, meets_limit, pooled
 from evaluation.checks import evidence_box, run_checks
 from evaluation.judge import RANK, JudgeAnswer, Verdict, apply_checks, judge
-from llm import LLM
+from llm import LLM, BudgetExceeded, QuotaExhausted
 from schemas import Allocation, EvidenceRef, Plan, ScopeRef
 from store import Request, Store
 
@@ -80,7 +80,11 @@ def _calibrate_case(request: Request, worked: Plan, llm: LLM) -> list[dict[str, 
     trace = [{"type": "tool", **e} for e in box.trace]  # worked answers have no trace: assume full retrieval
     rows = []
     for variant, plan in [("worked", worked), *broken_variants(worked, request)]:
-        verdict = judge(request, plan, trace, [], llm, box=box)  # judge only: it must find the break itself
+        try:
+            verdict = judge(request, plan, trace, [], llm, box=box)  # judge only: it must find the break itself
+        except (BudgetExceeded, QuotaExhausted) as exc:
+            print(f"Stopped at {request.case_id} {variant}: {type(exc).__name__}: {exc}")
+            break
         dim = BREAK_DIMENSION.get(variant)
         dim_verdict = getattr(verdict, dim) if dim else None
         rows.append({"case_id": request.case_id, "variant": variant, "dimension": dim,

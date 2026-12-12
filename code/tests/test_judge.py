@@ -89,3 +89,16 @@ def test_unknown_verdict_value_is_a_schema_error() -> None:
     llm = ScriptedLLM([_verdict(decision={"verdict": "great", "reasons": []}), _verdict()])
     v = _run(llm)
     assert v.retries == 1 and v.overall == "pass"
+
+
+def test_compact_bundle_keeps_every_record_id_and_halves_the_size() -> None:
+    from evaluation.checks import evidence_box
+    from evaluation.judge import bundle_text
+    from tools import ID_PATTERN
+
+    box = evidence_box(_req("case_03"))
+    full = next(e["result"] for e in box.trace if e["tool"] == "get_performance")
+    text = bundle_text(box)
+    assert set(ID_PATTERN.findall(full)) <= set(ID_PATTERN.findall(text))
+    full_bundle = sum(len(e["result"]) for e in box.trace if e["tool"] != "get_video_segments")
+    assert len(text) < 0.5 * full_bundle
