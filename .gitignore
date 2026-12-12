@@ -11,7 +11,7 @@ submission-stage/
 .env
 
 # Generated files: checkpoints, LLM call logs, caches
-runs/
+/runs/
 .cache/
 __pycache__/
 *.pyc
