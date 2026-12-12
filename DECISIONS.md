@@ -44,3 +44,15 @@ Format: date · what · why · who decided · measured result.
   caps, no instruction-like text found in dataset text) but creatives are
   images the model reads; the other items protect score honesty and secrets.
   Cost under $0.10. Who: Claude proposed, owner approved.
+- Holdout re-drawn before its first use (2026-12-12): while diagnosing the
+  first Haiku run, Claude examined worked answers and agent outputs of 17
+  sample cases one by one, 5 of which were in the original holdout. Those
+  cases now always stay in dev (INSPECTED_CASES, like the spike cases), and
+  the holdout is the 10 cases nobody has studied: case_05, 10, 11, 18, 20,
+  22, 25, 26, 30, 35. Limitation: all 10 are cost_per_outcome (the samples
+  have only 2 net_value and 1 max_confirmed_outcomes cases, all inspected);
+  the shadow set covers the other objectives. The "fill best pairs to cap"
+  pattern was also checked programmatically on all 37 worked answers, which
+  counts as weak exposure of the holdout to one aggregate statistic.
+  From now on holdout cases are scored only in aggregate; nobody reads their
+  per-case outputs. Who: Claude (ruling), reported to owner.

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from config import DATA_DIR, ROOT_DIR
 from evaluation.scorer import ACCURACY_FIELDS, diff, expected_plans, score_case, summarize
-from evaluation.splits import SPIKE_CASES, dev_holdout, shadow
+from evaluation.splits import INSPECTED_CASES, SPIKE_CASES, dev_holdout, shadow
 from schemas import Plan
 from store import load_requests
 
@@ -33,9 +33,10 @@ def test_split_deterministic_and_disjoint() -> None:
     dev, holdout = dev_holdout(SAMPLES)
     assert (dev, holdout) == dev_holdout(SAMPLES)
     assert len(holdout) == 10 and len(dev) == 27 and not set(dev) & set(holdout)
-    assert set(SPIKE_CASES) <= set(dev)
+    assert set(SPIKE_CASES) | set(INSPECTED_CASES) <= set(dev)
     objectives = {r.case_id: r.objective for r in SAMPLES}
-    available = {o for c, o in objectives.items() if c not in SPIKE_CASES}  # case_03 (only max_confirmed) is spike
+    unseen = set(SPIKE_CASES) | set(INSPECTED_CASES)
+    available = {o for c, o in objectives.items() if c not in unseen}
     assert {objectives[c] for c in holdout} == available
     scored = load_requests(DATA_DIR / "marketing_requests.csv")
     picked = shadow(scored)

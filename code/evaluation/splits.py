@@ -10,15 +10,19 @@ from store import Request
 # Cases used in the model-choice spike; they were inspected, so they always stay in dev.
 SPIKE_CASES = ["case_01", "case_02", "case_03", "case_07", "case_12", "case_14", "case_19", "case_24", "case_32",
                "case_636"]
+# Cases whose worked answer or agent output a developer examined one by one (diagnosis of the first Haiku run,
+# 2026-12-12). Like spike cases they stay in dev so the holdout only contains cases nobody has studied.
+INSPECTED_CASES = ["case_04", "case_06", "case_08", "case_09", "case_13", "case_15", "case_16", "case_17", "case_21",
+                   "case_23", "case_27", "case_28", "case_29", "case_31", "case_33", "case_34", "case_637"]
 HOLDOUT_SIZE = 10
 
 
 def dev_holdout(samples: list[Request], seed: int = 26) -> tuple[list[str], list[str]]:
-    """10 holdout cases stratified by objective (at least one per objective); spike cases never held out."""
+    """10 holdout cases stratified by objective (at least one per objective); spike/inspected cases never held out."""
     rng = random.Random(seed)
     pool: dict[str, list[str]] = defaultdict(list)
     for r in sorted(samples, key=lambda r: r.case_id):
-        if r.case_id not in SPIKE_CASES:
+        if r.case_id not in SPIKE_CASES and r.case_id not in INSPECTED_CASES:
             pool[r.objective].append(r.case_id)
     total = sum(len(v) for v in pool.values())
     quota = {o: max(1, round(HOLDOUT_SIZE * len(v) / total)) for o, v in pool.items()}
