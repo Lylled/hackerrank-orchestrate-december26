@@ -17,6 +17,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from calculators import allocation_errors, allowed_caps, candidates, meets_limit, objective_metric, pooled
+from prompts import SOURCE_HINT
 from schemas import DecisionMetric, EvidenceRef, MetricBlock, Plan, ScopeRef, SecondaryBlock
 from store import Request, all_source_ids
 from tools import ID_PATTERN, ToolBox
@@ -92,8 +93,6 @@ def _structured_ids(plan: Plan) -> list[str]:
     return [i for i in ids if isinstance(i, str)]
 
 
-SOURCE_HINT = ("source_id must be exactly one record ID as a tool returned it (for example outcome-report_90012 or "
-               "ab-test_90003); put tool names, calculations and explanations in detail or the rationale")
 
 
 def check_ids(plan: Plan, request: Request, retrieved: set[str]) -> list[Violation]:

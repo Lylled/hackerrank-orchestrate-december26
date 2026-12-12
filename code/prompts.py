@@ -199,3 +199,17 @@ PLAN:
 JUDGE_RETRY = """Your verdict could not be parsed. Fix the problem and reply with the complete JSON object in a
 ```json block.
 Problem: {problem}"""
+
+
+# Note returned with get_candidates' suggested fill (tool output the decider reads).
+SUGGESTION_NOTE = (
+    "The suggestion applies the data rules only: eligibility, caps, ad limits, the secondary limit and the "
+    "objective. Leave it only for an explicit rule written in the request or brief that it cannot apply, such as "
+    "booking at most one reservation or a complete block at its signed amount, or a sign-off or creative rule "
+    "that says which ad may or may not run. A request that merely describes or names the ad it wants is not a "
+    "restriction: rank by the objective. If you leave it, list every ad x scope you changed in "
+    "deviations_from_suggestion with reason request_rule and the exact quote; otherwise use the suggestion.")
+
+# Added to the guard's retry message when a source_id is not a record ID.
+SOURCE_HINT = ("source_id must be exactly one record ID as a tool returned it (for example outcome-report_90012 or "
+               "ab-test_90003); put tool names, calculations and explanations in detail or the rationale")

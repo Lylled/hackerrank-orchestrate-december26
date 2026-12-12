@@ -73,10 +73,42 @@ def _one_schema_per_answer(found: list[Violation]) -> list[Violation]:
     return ([Violation("schema", "; ".join(schema))] if schema else []) + rest
 
 
+def _answer_tool_calls(message: Any, box: ToolBox, events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Run every tool call in the turn and return one tool_result per call (the API requires all of them)."""
+    results = []
+    for b in message.content:
+        if b.type == "tool_use":
+            output = box.call(b.name, dict(b.input or {}))
+            results.append({"type": "tool_result", "tool_use_id": b.id, "content": output})
+            events.append({"type": "tool", **box.trace[-1]})
+    return results
+
+
+def _check_answer(text: str, request: Request, box: ToolBox) -> tuple[Plan | None, list[Violation]]:
+    """Parse and guard one final answer: (plan if it validated, violations)."""
+    data, error = parse_answer(text)
+    if data is None:
+        return None, [Violation("schema", error)]
+    return check(data, request, box)
+
+
+def _settle(request: Request, box: ToolBox, acceptable: tuple[Plan, list[Violation]] | None,
+            last: list[Violation], partial: Plan | None, events: list[dict[str, Any]], turn_cap: bool
+            ) -> tuple[Plan, bool]:
+    """No clean plan after the retries: keep the latest draft with only soft/style problems (flagged unless they
+    are all style), else the fallback plan (flagged)."""
+    if acceptable is not None:
+        flagged = not all(v.type in STYLE for v in acceptable[1])
+        events.append({"type": "kept_flagged" if flagged else "kept",
+                       "reason": "only soft or style violations left after retries"})
+        return finalize(acceptable[0], request, box), flagged
+    events.append({"type": "fallback", "reason": "turn cap" if turn_cap else "guard failures"})
+    return fallback(request, last, partial, box), True
+
+
 def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | None = None) -> CaseResult:
     """Run one case. toolbox is for tests and the planted-injection check; production builds a clean one."""
-    start = time.time()
-    box = toolbox or ToolBox(request)
+    start, box = time.time(), toolbox or ToolBox(request)
     messages: list[dict[str, Any]] = [
         {"role": "user", "content": DECIDER_USER.format(case_id=request.case_id, question=request.question)}]
     usage = {"calls": 0, "input": 0, "output": 0, "cache_write": 0, "cache_read": 0}
@@ -84,38 +116,26 @@ def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | N
     violations: list[Violation] = []
     last: list[Violation] = []
     partial: Plan | None = None
-    # Latest draft with only soft/style problems: kept even if a later retry comes back worse.
-    acceptable: tuple[Plan, list[Violation]] | None = None
+    acceptable: tuple[Plan, list[Violation]] | None = None  # latest draft with only soft/style problems
     plan: Plan | None = None
     retries = turns = 0
-
     while turns < max_turns and plan is None:
         message = llm.create(DECIDER_SYSTEM, messages, box.schemas(), tag=request.case_id)
         turns += 1
         _add_usage(usage, message)
         messages.append({"role": "assistant", "content": [_block(b) for b in message.content]})
-        text = "".join(b.text for b in message.content if b.type == "text")
         if any(b.type == "tool_use" for b in message.content):  # answer every call, whatever the stop reason
-            results = []
-            for b in message.content:
-                if b.type == "tool_use":
-                    output = box.call(b.name, dict(b.input or {}))
-                    results.append({"type": "tool_result", "tool_use_id": b.id, "content": output})
-                    events.append({"type": "tool", **box.trace[-1]})
-            messages.append({"role": "user", "content": results})
+            messages.append({"role": "user", "content": _answer_tool_calls(message, box, events)})
             continue
+        text = "".join(b.text for b in message.content if b.type == "text")
         events.append({"type": "answer", "text": text, "stop_reason": message.stop_reason})
-        data, error = parse_answer(text)
-        if data is None:
-            last = [Violation("schema", error)]
-        else:
-            checked, last = check(data, request, box)
-            partial = checked or partial
-            if checked is not None and not last:
-                plan = finalize(checked, request, box)
-                break
-            if checked is not None and all(v.type in SOFT | STYLE for v in last):
-                acceptable = (checked, last)
+        checked, last = _check_answer(text, request, box)
+        partial = checked or partial
+        if checked is not None and not last:
+            plan = finalize(checked, request, box)
+            break
+        if checked is not None and all(v.type in SOFT | STYLE for v in last):
+            acceptable = (checked, last)
         violations += _one_schema_per_answer(last)
         events.append({"type": "guard", "violations": [v.__dict__ for v in last]})
         if retries >= MAX_RETRIES:
@@ -123,15 +143,9 @@ def decide(request: Request, llm: LLM, max_turns: int = 20, toolbox: ToolBox | N
         retries += 1
         problems = "\n".join(f"- {v.type}: {v.detail}" for v in last)
         messages.append({"role": "user", "content": DECIDER_RETRY.format(problems=problems)})
-
-    flagged = plan is None and not (acceptable and all(v.type in STYLE for v in acceptable[1]))
-    if plan is None and acceptable is not None:
-        plan = finalize(acceptable[0], request, box)
-        events.append({"type": "kept_flagged" if flagged else "kept",
-                       "reason": "only soft or style violations left after retries"})
-    elif plan is None:
-        plan = fallback(request, last, partial, box)
-        events.append({"type": "fallback", "reason": "turn cap" if turns >= max_turns else "guard failures"})
+    flagged = False
+    if plan is None:
+        plan, flagged = _settle(request, box, acceptable, last, partial, events, turns >= max_turns)
     return CaseResult(case_id=request.case_id, plan=plan, flagged=flagged, violations=violations, retries=retries,
                       turns=turns, trace=events, usage=usage, cost_usd=round(cost(llm.model, usage), 6),
                       seconds=round(time.time() - start, 2))

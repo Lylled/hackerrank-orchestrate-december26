@@ -90,3 +90,9 @@ def test_case_crash_is_recorded_not_fatal(tmp_path: Path) -> None:
     assert len(done) == 3
     errors = (tmp_path / "errors.jsonl").read_text().splitlines()
     assert json.loads(errors[0])["error"].startswith("RuntimeError")
+
+
+def test_config_hash_covers_every_model_facing_text() -> None:
+    """Tool notes and guard hints live in prompts.py; a change to any of them must invalidate old checkpoints."""
+    from runner import _HASHED_SOURCES
+    assert "prompts.py" in _HASHED_SOURCES

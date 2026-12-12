@@ -322,3 +322,19 @@ Format: date · what · why · who decided · measured result.
   the final run's kept/fallback counts show its effect. Tests 229 -> 240.
   Who: owner decided; Claude built.
 - Key balance USD 36.63 (owner, from the Console, session 4). Who: owner.
+- Function-length and guideline pass (owner asked, session 4): split the four
+  functions over ~40 lines (candidates 52 -> 9 plus _client_pairs,
+  _exclusion_reasons, _rank_pairs, _suggested_fill; decide 62 -> 43 plus
+  _answer_tool_calls, _check_answer, _settle; runner.run 53 -> 43 plus
+  _set_aside_checkpoints, _log_error, _save_case; main 62 -> 7 plus three
+  command-group builders). Behaviour unchanged: candidates output
+  byte-identical on all 537 requests, CLI help identical, tests green.
+  Moved the two model-facing texts left outside prompts.py (candidates note,
+  guard citation hint) into prompts.py and added prompts.py to the run
+  config hash (it was not hashed, so a prompt-text change would have reused
+  old checkpoints; test RED then GREEN). Checked and fine: utf-8 on all file
+  I/O, pathlib, no local paths, full type hints, no unused functions, tool
+  errors returned as results, duplicate-ID check on input, output row/ID
+  check before writing, quota/rate-limit handling. Open for the owner: no
+  per-case token budget (only the 20-turn cap) and no explicit API timeout
+  (SDK default). Who: owner asked; Claude built.

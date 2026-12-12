@@ -7,6 +7,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from config import DATA_DIR, MODELS, RUNS_DIR
 from llm import LLM
@@ -175,9 +176,8 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="main.py")
-    sub = parser.add_subparsers(dest="command", required=True)
+def _add_decider_commands(sub: Any) -> None:
+    """run: the decider over a requests CSV; score: against the worked answers."""
     p = sub.add_parser("run", help="run the decider over a requests CSV and write the output CSV")
     p.add_argument("--requests", required=True)
     p.add_argument("--model", default="decider", help=f"one of {sorted(MODELS)} or a model id")
@@ -193,6 +193,10 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--run", required=True, help="run directory with checkpoint.jsonl")
     q.add_argument("--split", choices=["dev", "holdout", "all", "shadow"], default="dev")
     q.set_defaults(func=cmd_score)
+
+
+def _add_evaluator_commands(sub: Any) -> None:
+    """evaluate, audit and usage: the evaluator and its reports."""
     e = sub.add_parser("evaluate", help="run the evaluator (code checks + judge) over a decider run")
     e.add_argument("--run", required=True, help="decider run directory")
     e.add_argument("--requests", required=True)
@@ -221,6 +225,10 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--out", default="code/evaluation/usage_report.md")
     u.add_argument("--cap-usd", type=float, default=100.0, help="project cost cap shown in the report")
     u.set_defaults(func=cmd_usage)
+
+
+def _add_check_commands(sub: Any) -> None:
+    """injection and calibrate: checks of the decider and of the judge."""
     i = sub.add_parser("injection", help="planted prompt-injection check on dev cases (X2)")
     i.add_argument("--model", default="decider")
     i.add_argument("--run-dir", required=True)
@@ -235,6 +243,14 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--limit", type=int, default=0, help="first N dev cases only")
     c.add_argument("--workers", type=int, default=4)
     c.set_defaults(func=cmd_calibrate)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="main.py")
+    sub = parser.add_subparsers(dest="command", required=True)
+    _add_decider_commands(sub)
+    _add_evaluator_commands(sub)
+    _add_check_commands(sub)
     args = parser.parse_args(argv)
     return int(args.func(args))
 
