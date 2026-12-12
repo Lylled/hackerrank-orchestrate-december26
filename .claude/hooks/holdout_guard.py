@@ -4,7 +4,8 @@
 Blocks (exit 2, reason on stderr) a tool call whose input
   - points into a sealed holdout folder (runs/<run>/sealed/),
   - touches the model-response cache (runs/llm_cache, which holds holdout responses too),
-  - references the worked answers file (dataset/sample_output.csv) directly, or
+  - references the worked answers file (dataset/sample_output.csv) directly, through a wildcard that can match it
+    (dataset/*.csv), or (Bash) through a recursive grep over the repository root or dataset/, or
   - names a holdout case ID as a whole word, or
   - (Bash) asks git to print file contents that may come from code/evaluation/history, whose older commits keep
     per-case holdout scores (see git_history_reason).
@@ -14,6 +15,7 @@ fails, the static checks above still apply. Undecodable input is scanned as raw 
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import re
@@ -80,6 +82,44 @@ def git_history_reason(command: str) -> str | None:
     return None
 
 
+ANSWERS = ("sample_output.csv", "dataset/sample_output.csv")
+WILDCARD = re.compile(r"[\w./*?\[\]-]*[*?][\w./*?\[\]-]*")
+ANSWER_DIRS = {"", ".", "..", "dataset", str(ROOT), str(ROOT / "dataset")}
+
+
+def wildcard_reason(text: str) -> str | None:
+    """A wildcard path that could expand to the worked answers file (e.g. dataset/*.csv). Bare `*` or `**` and
+    tokens without a letter, digit or dot are ignored so markdown and arithmetic stay allowed."""
+    for token in WILDCARD.findall(text):
+        if not re.search(r"[\w.]", token.replace("_", "")):
+            continue
+        tails = {token, token.rsplit("/", 1)[-1], "/".join(token.rsplit("/", 2)[-2:])}
+        if any(fnmatch.fnmatchcase(answer, tail) for answer in ANSWERS for tail in tails):
+            return "the worked answers file (through a wildcard; name the files you need instead)"
+    return None
+
+
+def recursive_grep_reason(command: str) -> str | None:
+    """`grep -r` over the repository root or dataset/ (or with no path, which means the current folder) prints
+    lines of the worked answers file. Grep inside code/, docs/ etc. stays allowed."""
+    for segment in re.split(r"&&|\|\||[;|\n]", command):
+        try:
+            tokens = shlex.split(segment)
+        except ValueError:
+            tokens = segment.split()
+        if "grep" not in tokens:
+            continue
+        args = tokens[tokens.index("grep") + 1:]
+        recursive = any(a == "--recursive" or (re.fullmatch(r"-[A-Za-z]+", a) and set(a) & {"r", "R"})
+                        for a in args)
+        if not recursive:
+            continue
+        paths = [a.removeprefix("./").rstrip("/") for a in args if not a.startswith("-")][1:] or ["."]
+        if any(p in ANSWER_DIRS for p in paths):
+            return "the worked answers file (recursive grep over a folder that holds it; name a subfolder)"
+    return None
+
+
 def text_of(raw: str) -> str:
     try:
         data = json.loads(raw)
@@ -113,7 +153,9 @@ def command_of(raw: str) -> str:
 
 def main() -> int:
     raw = sys.stdin.read()
-    found = reason(text_of(raw)) or git_history_reason(command_of(raw))
+    text, command = text_of(raw), command_of(raw)
+    found = (reason(text) or wildcard_reason(text) or recursive_grep_reason(command)
+             or git_history_reason(command))
     if found is None:
         return 0
     print(f"Blocked by the holdout guard: this tool call touches {found}. {ADVICE}", file=sys.stderr)

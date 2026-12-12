@@ -179,3 +179,21 @@ Format: date · what · why · who decided · measured result.
   sample of 30 of Haiku's other cases (spread over objectives and common
   question templates) to measure the false-pass rate. Report the agreement
   in evaluation.md. Estimated judging cost about $10. Who: owner.
+- case_04 handled with option 1 (owner, session 3): no code or prompt change.
+  "Choose the pickup ad" reads two ways: the ad for this pickup buy (worked
+  answer: ad_16, $3.94, funded to the $81 Seattle cap) or a scheduled-pickup
+  creative (ad_13, $6.20, which the pending ad_15 at $5.85 would beat; this
+  reading gives the request's second question a purpose). The worked answer
+  stays the label; since F-S v2 the decider follows it, and the judges
+  (Haiku, Sonnet, Opus) dispute it. Goes into the README known-limitations
+  section (S3) and the interview brief (S5). Rejected: a "name the other
+  reading" rationale rule (prompt change for 500 cases to fix 1) and telling
+  the judge the convention (tunes the evaluator to a label). Who: owner.
+- Holdout guard tightened (owner, session 3), after a filename wildcard in a
+  Python glob read the worked answers file past the guard (dev case only, no
+  holdout exposure). Now also blocks wildcard paths that can match the
+  answers file (a star pattern over the dataset CSVs) and recursive grep over
+  the repository root or dataset/. Still a tripwire, not a sandbox: a name
+  built at run time gets past it. Side effect: prose in a shell heredoc that
+  contains such a pattern is blocked too; write docs with the Edit tool.
+  14 tests RED then GREEN. Who: owner asked; Claude built.

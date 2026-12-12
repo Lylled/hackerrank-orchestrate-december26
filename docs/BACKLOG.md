@@ -92,15 +92,16 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] F-S v2 (kept by owner): note rewritten so only an explicit request/brief rule justifies leaving the suggestion; a request that merely names or describes an ad is not a restriction. A/B done (numbers in DECISIONS.md): with F-S fewer retries (6.3 vs 9.0 cases) and unsupported_reason cases (2.3 vs 4.0), dev equal. Owner decides keep/revert.
 - [x] D6 Judge setup C chosen by owner (Haiku all, Opus on fails/needs_review + stratified random 30). Was: A Opus (over cap), B Sonnet + Opus audit of ~30 (recommended), C Haiku + Opus on fails and 30 random. Data in DECISIONS.md (5-case comparison).
 - [x] D7 Other providers: researched; owner keeps Anthropic for the judge.
-- [ ] case_04: ambiguous wording ("choose the pickup ad"); worked answer kept as the label; evaluator expected to disagree. Mention in evaluation docs and interview brief, no code change.
+- [x] case_04: option 1 chosen by owner (session 3): worked answer kept as the label, no code change; note in DECISIONS.md to carry into S3 README limitations and S5 interview brief.
+- [x] Holdout guard tightened (session 3): wildcard paths and recursive grep that can reach the worked answers file are blocked (DECISIONS.md).
 - [ ] E3 finish: calibration write-up (Haiku 27 dev + Sonnet/Opus 5-case comparison, DECISIONS.md) and the Opus audit step for setup C.
 
 ## 6. Submission
 - [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
 - [ ] S2 Evaluator over full run → evaluation.md, usage_report.md.
-- [ ] S3 README (setup, one command, architecture, comparisons, evaluator, nondeterminism).
+- [ ] S3 README (setup, one command, architecture, comparisons, evaluator, nondeterminism; known limitations incl. case_04 label ambiguity).
 - [ ] S4 Package code.zip, chat_transcript.zip; checklist in engineering-guidelines §9.
-- [ ] S5 Interview brief.
+- [ ] S5 Interview brief (include case_04 ambiguity and the holdout guard's limits).
 
 ## Data observations (fill as found)
 - 500 scored cases, 30 campaigns, objectives: cost_per_outcome 418, net_value 52, max_confirmed_outcomes 30. No overlap between sample and scored case IDs.
