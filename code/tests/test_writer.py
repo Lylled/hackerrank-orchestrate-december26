@@ -74,3 +74,9 @@ def test_empty_rationale_rejected() -> None:
     data["rationale"] = "  "
     with pytest.raises(ValidationError):
         Plan.model_validate(data)
+
+
+def test_creates_missing_output_folder(tmp_path: Path) -> None:
+    out = tmp_path / "new" / "dir" / "output.csv"
+    write_output([("case_01", _plan())], out, ["case_01"])
+    assert validate_output(out, ["case_01"]) == []

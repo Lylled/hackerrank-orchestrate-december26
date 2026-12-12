@@ -53,6 +53,7 @@ def write_output(rows: list[tuple[str, Plan]], path: Path, expected_case_ids: li
     writer.writerow(HEADER)
     for case_id, plan in sorted(rows, key=lambda r: order[r[0]]):
         writer.writerow(plan_to_row(case_id, plan))
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(buffer.getvalue(), encoding="utf-8", newline="")
 
 
