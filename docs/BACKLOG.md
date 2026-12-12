@@ -3,12 +3,13 @@
 Status: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs owner decision.
 Keep items small. Add the eval score delta to an item when it is closed.
 
-## NEXT SESSION START HERE (handoff from session 2, 2026-12-12)
+## NEXT SESSION START HERE (handoff from session 3, 2026-12-12 ~22:30Z = 00:30 owner time)
 1. Restore log.txt from the file the owner uploads, append SESSION START (the log guard hook blocks turns until log.txt grows).
-2. runs/ is gone in a fresh container, but session-2 runs (checkpoints, verdicts, calibration; no traces, no holdout) are saved in code/evaluation/experiments/2026-12-12_session2/ (see its README). Use them as the comparison baseline; rerun only if traces are needed.
-3. Build judge setup C: an Opus audit step (re-judge Haiku fails/needs_review + stratified random 30, agreement in evaluation.md). TDD, then a small dry run.
-4. Then: X2 planted-injection case, R5 rationale quality, E5 usage_report.md, Task 13 (final Sonnet run ~$30 needs a key top-up; key has ~$14 left).
-Project spend so far about $16 of $100.
+2. Owner starts with /egm-lite: final review of the session-3 diff (guards, decider loop, fallback redaction, evaluator audit, usage and injection commands). Session 3 PR is open against main; review findings as PROPOSE FIX / CONTEST, owner decides, record in DECISIONS.md.
+3. runs/ is gone in a fresh container; session-3 runs (checkpoints, summaries, call logs, judge/audit verdicts, injection report; no traces, no holdout) are in code/evaluation/experiments/2026-12-12_session3/ (see its README). Current code = I3b: dev 0.983, holdout 0.968 (aggregate), shadow 20/50 cases with a retry (rationale_too_long), 0 fallbacks.
+4. Then: E3 calibration write-up, X4 secret scan, S1 final 500-case Sonnet run (estimate ~$15 decider, ~1 h; get owner approval of cost/time first), S2 Haiku judge on all 500 + Opus audit + `main.py usage`, S3 README, S4 packaging, S5 interview brief.
+5. Feature freeze ~06:30Z (08:30 owner time); submission closes ~12:29Z (14:29 owner time).
+Project spend so far about $36-37 of $100 (estimate: $34-35 before the injection check, which cost $1.50).
 
 Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Tasks 1-11 done). Plan file is the step-level record.
 
@@ -70,7 +71,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] X3 Test that no holdout answer leaks into prompts, tool descriptions or examples. Task 9.
 - [x] X3b Holdout leak prevention, 5 layers: sealed artifacts, aggregate-only holdout history, devonly helper, PreToolUse holdout guard hook (+ ripgrep .ignore), tests. See DECISIONS.md. For per-case analysis use code/evaluation/devonly.py.
 - [ ] X4 Secret scan (API-key-like strings, .env, owner email) over everything packaged; abort on findings. Task 13.
-- [ ] X5 Anti-overfitting: judge decider progress by scorer, holdout and shadow set, not by evaluator verdicts alone. Task 11.
+- [x] X5 Anti-overfitting: decider changes in session 3 (I1-I3b) were judged by scorer, aggregate holdout and shadow telemetry, not by evaluator verdicts.
 - Dataset scan 2026-12-12: no instruction-like text in SQLite text columns, request CSVs or 30 campaign briefs; images/video not text-searchable.
 
 ## 5c. Fixes from first Haiku sample run (owner approved 2026-12-12; apply one at a time after the Task 9 baseline, each measured)

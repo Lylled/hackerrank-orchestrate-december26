@@ -288,3 +288,10 @@ Format: date · what · why · who decided · measured result.
   set + planted-injection case; threat-model -> not needed once 6c skipped.
   Claude did not formally load the available skills (TDD, debugging,
   verification) in session 3 and will from now on.
+- Session 3 handoff (owner, 2026-12-12 ~22:30Z): owner changes sessions and
+  starts the next one with egm-lite as a final review of the session-3
+  diff. Session-3 runs archived (no traces, no holdout) in
+  code/evaluation/experiments/2026-12-12_session3/. The I3b holdout score
+  had not been written to history; scored in aggregate before the
+  container closed: holdout 0.968 (dev 0.983; I2 had dev 0.994, holdout
+  0.971). Session 3 work goes to main through a PR. Who: owner decided.
