@@ -5,7 +5,7 @@ Keep items small. Add the eval score delta to an item when it is closed.
 
 ## NEXT SESSION START HERE (handoff from session 2, 2026-12-12)
 1. Restore log.txt from the file the owner uploads, append SESSION START (the log guard hook blocks turns until log.txt grows).
-2. runs/ is gone in a fresh container: rerun dev + shadow on Haiku (~$0.35) if a baseline is needed.
+2. runs/ is gone in a fresh container, but session-2 runs (checkpoints, verdicts, calibration; no traces, no holdout) are saved in code/evaluation/experiments/2026-12-12_session2/ (see its README). Use them as the comparison baseline; rerun only if traces are needed.
 3. Build judge setup C: an Opus audit step (re-judge Haiku fails/needs_review + stratified random 30, agreement in evaluation.md). TDD, then a small dry run.
 4. Then: X2 planted-injection case, R5 rationale quality, E5 usage_report.md, Task 13 (final Sonnet run ~$30 needs a key top-up; key has ~$14 left).
 Project spend so far about $16 of $100.
