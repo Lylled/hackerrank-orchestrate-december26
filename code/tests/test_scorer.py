@@ -117,3 +117,33 @@ def test_counts_proposed_tests_without_creative_recommendation(tmp_path: Path) -
     summary = summarize(run_dir, "shadow", ["case_01", "case_636"], history_dir=None, labelled=False)
     assert summary["tests_without_creative"] == 1
     assert "| v:tests_without_creative | 0.000 | 1.000 | ▼ |" in diff({"tests_without_creative": 0}, summary)
+
+
+def test_rationale_fact_recall_is_scored_but_not_in_headline() -> None:
+    expected = expected_plans()["case_21"]
+    assert score_case(expected, expected)["rationale_fact_recall"] == 1.0
+    vague = expected.model_copy(update={"rationale": "Both ads meet the limit; fund them."})
+    assert score_case(vague, expected)["rationale_fact_recall"] == 0.0
+    assert "rationale_fact_recall" not in ACCURACY_FIELDS
+
+
+def test_rationale_style_telemetry(tmp_path: Path) -> None:
+    """Label-free: internal record IDs and tool names do not belong in a client-facing rationale."""
+    from decider import CaseResult
+    from runner import config_hash, result_to_json
+    base = expected_plans()["case_01"]
+    plans = {"case_01": base,
+             "case_636": base.model_copy(update={"rationale": "get_candidates ranked scope_7 first; see "
+                                                              "outcome-report_3. Fund ad_13 there."})}
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    with (run_dir / "checkpoint.jsonl").open("w") as fh:
+        for case_id, plan in plans.items():
+            result = CaseResult(case_id=case_id, plan=plan, flagged=False, violations=[], retries=0, turns=1,
+                                usage={}, cost_usd=0.0)
+            fh.write(json.dumps({"model": "m", "case_id": case_id, "config_hash": config_hash("m"),
+                                 "result": result_to_json(result)}) + "\n")
+    summary = summarize(run_dir, "shadow", list(plans), history_dir=None, labelled=False)
+    assert summary["rationale_ids"] == 1 and summary["rationale_tool_names"] == 1
+    assert summary["rationale_chars_median"] > 0
+    assert "| v:rationale_ids |" in diff({}, summary)

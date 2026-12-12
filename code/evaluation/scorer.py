@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import json
+import re
+import statistics
 import subprocess
 from collections import Counter
 from datetime import UTC, datetime
@@ -22,6 +24,7 @@ ACCURACY_FIELDS = ["alloc_exact", "alloc_pair_jaccard", "unallocated_match", "me
                    "metric_value_acc", "metric_status_acc", "meets_limit_acc", "comparison_match",
                    "test_proposed_agree", "evidence_recall", "evidence_precision", "creative_presence_agree"]
 LOWER_IS_BETTER = {"alloc_amount_error_usd"}
+NEUTRAL = {"v:rationale_chars_median"}  # shown for context; length is not a target
 
 
 def expected_plans(path: Path = DATA_DIR / "sample_output.csv") -> dict[str, Plan]:
@@ -74,7 +77,14 @@ def score_case(plan: Plan, expected: Plan) -> dict[str, float]:
     s["evidence_precision"] = _ratio(len(eref & gref), len(gref), 0.0 if eref else 1.0)
     s["creative_presence_agree"] = float(bool(plan.creative_recommendations_json) ==
                                          bool(expected.creative_recommendations_json))
+    want = _numbers(expected.rationale)
+    s["rationale_fact_recall"] = _ratio(len(want & _numbers(plan.rationale)), len(want))
     return s
+
+
+def _numbers(text: str) -> set[str]:
+    """Numbers as written (1,200 -> 1200; a sentence-ending dot dropped): the facts a rationale states."""
+    return {n.rstrip(".").replace(",", "") for n in re.findall(r"\d[\d,]*\.?\d*", text)}
 
 
 def _entries(run_dir: Path) -> list[dict[str, Any]]:
@@ -105,6 +115,11 @@ def _git_commit() -> str:
         return "unknown"
 
 
+# Label-free rationale telemetry: a client-facing rationale names ads and markets, not internal records or tools.
+RECORD_ID = re.compile(r"\b(?:scope|delivery|outcome-report|secondary-report|ab-test|ad-limit|video-segment)_\d+")
+TOOL_NAME = re.compile(r"\b(?:get_\w+|list_\w+|calc_\w+|check_plan|view_creative|suggested_allocations)\b")
+
+
 def _test_without_creative(plan: Plan) -> bool:
     """Label-free telemetry: a proposed test should name the creative change it tests (every worked answer does)."""
     proposed = any(getattr(c, "status", None) == "proposed" for c in plan.comparisons_json)
@@ -130,7 +145,10 @@ def summarize(run_dir: Path, split: str, case_ids: list[str], history_dir: Path 
         "violations_by_type": dict(sorted(Counter(v.type for r in picked for v in r.violations).items())),
         "cost_usd": round(sum(r.cost_usd for r in picked), 4), "usage": dict(usage),
         "seconds_mean": round(sum(r.seconds for r in picked) / len(picked), 1) if picked else 0.0,
-        "tests_without_creative": sum(_test_without_creative(r.plan) for r in picked)}
+        "tests_without_creative": sum(_test_without_creative(r.plan) for r in picked),
+        "rationale_ids": sum(bool(RECORD_ID.search(r.plan.rationale)) for r in picked),
+        "rationale_tool_names": sum(bool(TOOL_NAME.search(r.plan.rationale)) for r in picked),
+        "rationale_chars_median": statistics.median(len(r.plan.rationale) for r in picked) if picked else 0}
     if split != "holdout":  # holdout history is aggregate-only: no per-case scores are ever written for it
         summary["cases"] = cases
     if history_dir is not None:
@@ -144,6 +162,8 @@ def summarize(run_dir: Path, split: str, case_ids: list[str], history_dir: Path 
 def _arrow(field: str, before: float, after: float) -> str:
     if abs(after - before) < 1e-9:
         return "="
+    if field in NEUTRAL:
+        return "·"
     better = after < before if field in LOWER_IS_BETTER or field.startswith("v:") else after > before
     return "▲" if better else "▼"
 
@@ -158,7 +178,8 @@ def diff(prev: dict[str, Any], cur: dict[str, Any], per_case: bool = True) -> st
     pv, cv = prev.get("violations_by_type", {}), cur.get("violations_by_type", {})
     for t in sorted(set(pv) | set(cv)):
         rows.append((f"v:{t}", pv.get(t, 0), cv.get(t, 0)))
-    for k in ("flagged", "retries", "cost_usd", "tests_without_creative"):
+    for k in ("flagged", "retries", "cost_usd", "tests_without_creative", "rationale_ids", "rationale_tool_names",
+              "rationale_chars_median"):
         rows.append((f"v:{k}", prev.get(k, 0), cur.get(k, 0)))
     for f, a, b in rows:
         lines.append(f"| {f} | {a:.3f} | {b:.3f} | {_arrow(f, a, b)} |")
