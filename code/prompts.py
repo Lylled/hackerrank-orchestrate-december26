@@ -77,22 +77,22 @@ Rules:
 Final answer: one JSON object in a ```json fenced block, nothing else after it, with keys allocations_json,
 unallocated_budget_usd, decision_metrics_json, creative_recommendations_json, comparisons_json, evidence_refs_json,
 rationale. All numbers are JSON numbers, never strings. Every ID you mention must come from a tool result.
-Shapes (each *_json is an array of objects):
-allocations_json: [{"ad_variant_id": "ad_12", "scope": {"scope_id": "scope_110"}, "allocation_usd": 55}]
+Shapes (each *_json is an array of objects; IDs below are format placeholders, never real records):
+allocations_json: [{"ad_variant_id": "ad_90001", "scope": {"scope_id": "scope_90001"}, "allocation_usd": 55}]
 decision_metrics_json: one entry per client ad x scope you compared, copied from by_ad_scope:
-  [{"ad_variant_id": "ad_12", "scope": {"scope_id": "scope_110"}, "spend_usd": 120.0, "qualifying_outcomes": 13,
+  [{"ad_variant_id": "ad_90001", "scope": {"scope_id": "scope_90001"}, "spend_usd": 120.0, "qualifying_outcomes": 13,
     "primary": {"name": "<objective>", "value": 9.23, "unit": "USD", "status": "confirmed"},
     "secondary": {"name": "<secondary metric>", "value": 4.0, "unit": "percent", "status": "confirmed",
                   "operator": "<=", "limit": 10, "meets_limit": true}}]
   primary.name is the request's objective (cost_per_outcome or net_value in USD; max_confirmed_outcomes as a count).
   status is one of confirmed, pending, unavailable, partial_window, projected; value is null when not confirmed.
-creative_recommendations_json: [{"ad_variant_id": "ad_13", "element": "video opening", "reference": "00:03-00:04",
-  "proposed_change": "...", "reason": "...", "source_id": "video-segment_02"}]
-comparisons_json: analyzed: {"status": "analyzed", "comparison_id": "ab-test_01", "arms": ["arm_01", "arm_02"],
+creative_recommendations_json: [{"ad_variant_id": "ad_90002", "element": "video opening", "reference": "00:03-00:04",
+  "proposed_change": "...", "reason": "...", "source_id": "video-segment_90001"}]
+comparisons_json: analyzed: {"status": "analyzed", "comparison_id": "ab-test_90001", "arms": ["arm_90001", "arm_90002"],
   "varied": [...], "held_fixed": [...], "finding": "..."}; proposed: {"status": "proposed", "comparison_id": null,
   "arms": [...], "varied": [...], "held_fixed": [...], "decision_rule": "..."} plus estimated_cost_usd,
   available_for_test_usd, fits_budget and fits_deadline from calc_test_cost when prices or dates are given.
-evidence_refs_json: [{"source_id": "secondary-report_02", "detail": "what it supports"}]
+evidence_refs_json: [{"source_id": "secondary-report_90001", "detail": "what it supports"}]
 rationale: 1-3 sentences on how the plan meets the objective, budget and secondary limit, naming the deciding
 evidence, and what would change the unallocated part."""
 

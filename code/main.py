@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from config import MODELS, RUNS_DIR
+from config import DATA_DIR, MODELS, RUNS_DIR
 from llm import LLM
 from runner import run, summarize
 from store import load_requests
@@ -38,6 +38,24 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0 if not problems else 1
 
 
+def cmd_score(args: argparse.Namespace) -> int:
+    from evaluation.scorer import diff, latest_history, summarize
+    from evaluation.splits import dev_holdout, shadow
+
+    samples = load_requests(DATA_DIR / "sample_marketing_requests.csv")
+    dev, holdout = dev_holdout(samples)
+    split_ids = {"dev": dev, "holdout": holdout, "all": dev + holdout,
+                 "shadow": shadow(load_requests(DATA_DIR / "marketing_requests.csv"))}
+    prev = latest_history(args.split)
+    summary = summarize(Path(args.run), args.split, split_ids[args.split], labelled=args.split != "shadow")
+    print(f"{args.split}: {summary['n_cases']} cases ({summary['missing']} missing), headline {summary['headline']}, "
+          f"flagged {summary['flagged']}, retries {summary['retries']}, violations {summary['violations_by_type']}, "
+          f"cost ${summary['cost_usd']}")
+    if prev is not None:
+        print(diff(prev, summary))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="main.py")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -52,6 +70,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-resume", action="store_true")
     p.add_argument("--no-cache", action="store_true", help="do not replay cached model responses")
     p.set_defaults(func=cmd_run)
+    q = sub.add_parser("score", help="score a run against worked answers and append to the history")
+    q.add_argument("--run", required=True, help="run directory with checkpoint.jsonl")
+    q.add_argument("--split", choices=["dev", "holdout", "all", "shadow"], default="dev")
+    q.set_defaults(func=cmd_score)
     args = parser.parse_args(argv)
     return int(args.func(args))
 

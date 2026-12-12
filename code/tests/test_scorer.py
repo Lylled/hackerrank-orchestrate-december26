@@ -1,0 +1,91 @@
+import json
+import re
+from pathlib import Path
+
+from config import DATA_DIR, ROOT_DIR
+from evaluation.scorer import ACCURACY_FIELDS, diff, expected_plans, score_case, summarize
+from evaluation.splits import SPIKE_CASES, dev_holdout, shadow
+from schemas import Plan
+from store import load_requests
+
+SAMPLES = load_requests(DATA_DIR / "sample_marketing_requests.csv")
+
+
+def test_perfect_plan_scores_one() -> None:
+    expected = expected_plans()
+    for case_id in ("case_01", "case_636", "case_12"):
+        scores = score_case(expected[case_id], expected[case_id])
+        assert {f: scores[f] for f in ACCURACY_FIELDS} == {f: 1.0 for f in ACCURACY_FIELDS}, case_id
+
+
+def test_wrong_amount_and_missing_test_penalised() -> None:
+    expected = expected_plans()["case_636"]
+    data = expected.model_dump(mode="json", exclude_unset=True)
+    data["allocations_json"][0]["allocation_usd"] -= 10
+    data["comparisons_json"] = []
+    scores = score_case(Plan.model_validate(data), expected)
+    assert scores["alloc_exact"] == 0.0 and scores["alloc_pair_jaccard"] == 1.0
+    assert scores["alloc_amount_error_usd"] == 10.0
+    assert scores["test_proposed_agree"] == 0.0
+
+
+def test_split_deterministic_and_disjoint() -> None:
+    dev, holdout = dev_holdout(SAMPLES)
+    assert (dev, holdout) == dev_holdout(SAMPLES)
+    assert len(holdout) == 10 and len(dev) == 27 and not set(dev) & set(holdout)
+    assert set(SPIKE_CASES) <= set(dev)
+    objectives = {r.case_id: r.objective for r in SAMPLES}
+    available = {o for c, o in objectives.items() if c not in SPIKE_CASES}  # case_03 (only max_confirmed) is spike
+    assert {objectives[c] for c in holdout} == available
+    scored = load_requests(DATA_DIR / "marketing_requests.csv")
+    picked = shadow(scored)
+    assert picked == shadow(scored) and len(picked) == 50 and len(set(picked)) == 50
+
+
+def test_diff_marks_regression() -> None:
+    prev = {"fields": {"alloc_exact": 0.8, "evidence_recall": 0.4}, "violations_by_type": {"schema": 1},
+            "cases": {"case_01": {"alloc_exact": 1.0}}, "flagged": 0, "retries": 2, "cost_usd": 0.2}
+    cur = {"fields": {"alloc_exact": 0.7, "evidence_recall": 0.5}, "violations_by_type": {"schema": 3},
+           "cases": {"case_01": {"alloc_exact": 0.0}}, "flagged": 1, "retries": 2, "cost_usd": 0.25}
+    report = diff(prev, cur)
+    assert re.search(r"alloc_exact.*0\.800.*0\.700.*▼", report)
+    assert re.search(r"evidence_recall.*▲", report)
+    assert "case_01" in report and "schema" in report
+
+
+def test_summarize_writes_history(tmp_path: Path) -> None:
+    from decider import CaseResult
+    from runner import config_hash, result_to_json
+    expected = expected_plans()
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    with (run_dir / "checkpoint.jsonl").open("w") as fh:
+        for case_id in ("case_01", "case_636"):
+            result = CaseResult(case_id=case_id, plan=expected[case_id], flagged=False, violations=[], retries=0,
+                                turns=2, usage={"calls": 2, "input": 1, "output": 1, "cache_write": 0,
+                                                "cache_read": 0}, cost_usd=0.01)
+            fh.write(json.dumps({"model": "m", "case_id": case_id, "config_hash": config_hash("m"),
+                                 "result": result_to_json(result)}) + "\n")
+    summary = summarize(run_dir, "all", history_dir=tmp_path / "history", case_ids=["case_01", "case_636"])
+    assert summary["fields"]["alloc_exact"] == 1.0 and summary["headline"] == 1.0
+    assert summary["n_cases"] == 2 and summary["cost_usd"] == 0.02
+    assert len(list((tmp_path / "history").glob("*_m_all.json"))) == 1
+
+
+def test_holdout_answers_not_in_prompts() -> None:
+    """Safety X3: nothing from a holdout case's worked answer may appear in prompts or tool descriptions."""
+    import prompts
+    _, holdout = dev_holdout(SAMPLES)
+    expected = expected_plans()
+    prompt_text = "\n".join([prompts.DECIDER_SYSTEM, prompts.DECIDER_USER, prompts.DECIDER_RETRY,
+                             json.dumps(prompts.TOOL_DESCRIPTIONS), getattr(prompts, "JUDGE_SYSTEM", "")])
+    prompt_text += "\n".join(p.read_text() for p in (ROOT_DIR / "code").glob("prompts*") if p.is_file())
+    prompt_ids = set(re.findall(r"\b[a-z-]+_\d+\b", prompt_text))
+    from store import all_source_ids
+    assert not prompt_ids & set(all_source_ids()), "prompt examples must use placeholder IDs, not real records"
+    for case_id in holdout:
+        assert case_id not in prompt_ids
+        answer = expected[case_id].model_dump(mode="json")
+        answer_ids = set(re.findall(r"\b[a-z-]+_\d+\b", json.dumps(answer)))
+        assert not answer_ids & prompt_ids, (case_id, answer_ids & prompt_ids)
+        assert answer["rationale"][:60] not in prompt_text
