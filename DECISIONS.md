@@ -357,3 +357,15 @@ Format: date · what · why · who decided · measured result.
   check OK; Haiku 5 pass / 5 partial, Opus 2 pass / 1 partial on its 3.
   Dry-run spend $0.65 (incl. the first attempt). Who: owner approved;
   Claude ran and fixed.
+- E3 calibration write-up: code/evaluation/calibration.md (evaluator
+  layers, dev-only calibration on 103 broken plans, judge model comparison,
+  setup C trial, dry run, case_04, limits). Numbers copied from the measured
+  entries above. Who: owner approved; Claude wrote.
+- X4 secret scan (owner approved, session 4): code/package.py +
+  `main.py package --run <dir>`: stages code/ (no caches) plus the run's
+  traces as evaluation/traces into submission-stage/, scans every text file
+  for Anthropic-key patterns, the live key's value, private keys, email
+  addresses and .env files, and writes code.zip only when clean. Findings
+  name file, line and kind, never the text. 7 tests RED then GREEN. A scan
+  of code/ found only pytest's cache (excluded from staging). Who: owner
+  approved; Claude built.

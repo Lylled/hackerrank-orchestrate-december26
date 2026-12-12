@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from config import DATA_DIR, MODELS, RUNS_DIR
+from config import DATA_DIR, MODELS, ROOT_DIR, RUNS_DIR
 from llm import LLM
 from runner import run, summarize
 from sealing import default_sealed, seal_csv
@@ -121,6 +121,18 @@ def cmd_usage(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_package(args: argparse.Namespace) -> int:
+    """Stage code/ plus the run's traces, scan for secrets (X4) and write code.zip only when the scan is clean."""
+    from package import stage
+
+    root = ROOT_DIR
+    findings = stage(root / "code", Path(args.run), root / "submission-stage", root / "code.zip")
+    for finding in findings:
+        print(f"secret scan: {finding}")
+    print("code.zip not written" if findings else f"wrote {root / 'code.zip'}")
+    return 1 if findings else 0
+
+
 def cmd_injection(args: argparse.Namespace) -> int:
     """Planted-injection check on dev cases only (holdout answers are never read per case); always calls live."""
     from evaluation.injection import headlines, injection_report, run_injection
@@ -228,7 +240,7 @@ def _add_evaluator_commands(sub: Any) -> None:
 
 
 def _add_check_commands(sub: Any) -> None:
-    """injection and calibrate: checks of the decider and of the judge."""
+    """injection and calibrate: checks of the decider and of the judge; package: code.zip with a secret scan."""
     i = sub.add_parser("injection", help="planted prompt-injection check on dev cases (X2)")
     i.add_argument("--model", default="decider")
     i.add_argument("--run-dir", required=True)
@@ -243,6 +255,9 @@ def _add_check_commands(sub: Any) -> None:
     c.add_argument("--limit", type=int, default=0, help="first N dev cases only")
     c.add_argument("--workers", type=int, default=4)
     c.set_defaults(func=cmd_calibrate)
+    k = sub.add_parser("package", help="stage code.zip (code/ + the run's traces), secret scan, zip if clean")
+    k.add_argument("--run", required=True, help="the final run directory whose traces go into code.zip")
+    k.set_defaults(func=cmd_package)
 
 
 def main(argv: list[str] | None = None) -> int:
