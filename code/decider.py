@@ -1,0 +1,115 @@
+"""Decider agent: a bounded tool loop that returns a plan checked by the guards."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from guards import Violation, check, fallback, finalize
+from llm import LLM, cost
+from prompts import DECIDER_RETRY, DECIDER_SYSTEM, DECIDER_USER
+from schemas import Plan
+from store import Request
+from tools import ToolBox
+
+MAX_RETRIES = 2
+
+
+@dataclass
+class CaseResult:
+    case_id: str
+    plan: Plan
+    flagged: bool
+    violations: list[Violation]
+    retries: int
+    turns: int
+    trace: list[dict[str, Any]] = field(default_factory=list)
+    usage: dict[str, int] = field(default_factory=dict)
+    cost_usd: float = 0.0
+    seconds: float = 0.0
+
+
+def parse_answer(text: str) -> tuple[dict[str, Any] | None, str]:
+    """The last ```json block, else the outermost {...}; returns (plan_json, error)."""
+    blocks = re.findall(r"```json\s*(.*?)```", text, re.S)
+    candidate = blocks[-1] if blocks else text[text.find("{"): text.rfind("}") + 1]
+    if not candidate.strip():
+        return None, "no JSON object found; reply with the plan in a ```json block"
+    try:
+        data = json.loads(candidate)
+    except json.JSONDecodeError as exc:
+        return None, f"invalid JSON: {exc}"
+    if not isinstance(data, dict):
+        return None, "the JSON must be one object"
+    return data, ""
+
+
+def _block(b: Any) -> dict[str, Any]:
+    return b if isinstance(b, dict) else b.model_dump(mode="json", exclude_none=True)
+
+
+def _add_usage(total: dict[str, int], message: Any) -> None:
+    u = message.usage
+    total["calls"] += 1
+    total["input"] += u.input_tokens
+    total["output"] += u.output_tokens
+    total["cache_write"] += getattr(u, "cache_creation_input_tokens", 0) or 0
+    total["cache_read"] += getattr(u, "cache_read_input_tokens", 0) or 0
+
+
+def decide(request: Request, llm: LLM, max_turns: int = 20) -> CaseResult:
+    start = time.time()
+    box = ToolBox(request)
+    messages: list[dict[str, Any]] = [
+        {"role": "user", "content": DECIDER_USER.format(case_id=request.case_id, question=request.question)}]
+    usage = {"calls": 0, "input": 0, "output": 0, "cache_write": 0, "cache_read": 0}
+    events: list[dict[str, Any]] = []
+    violations: list[Violation] = []
+    last: list[Violation] = []
+    partial: Plan | None = None
+    plan: Plan | None = None
+    retries = turns = 0
+
+    while turns < max_turns and plan is None:
+        message = llm.create(DECIDER_SYSTEM, messages, box.schemas(), tag=request.case_id)
+        turns += 1
+        _add_usage(usage, message)
+        messages.append({"role": "assistant", "content": [_block(b) for b in message.content]})
+        text = "".join(b.text for b in message.content if b.type == "text")
+        if message.stop_reason == "tool_use":
+            results = []
+            for b in message.content:
+                if b.type == "tool_use":
+                    output = box.call(b.name, dict(b.input or {}))
+                    results.append({"type": "tool_result", "tool_use_id": b.id, "content": output})
+                    events.append({"type": "tool", **box.trace[-1]})
+            messages.append({"role": "user", "content": results})
+            continue
+        events.append({"type": "answer", "text": text, "stop_reason": message.stop_reason})
+        data, error = parse_answer(text)
+        if data is None:
+            last = [Violation("schema", error)]
+        else:
+            checked, last = check(data, request, box)
+            partial = checked or partial
+            if checked is not None and not last:
+                plan = finalize(checked, request)
+                break
+        violations += last
+        events.append({"type": "guard", "violations": [v.__dict__ for v in last]})
+        if retries >= MAX_RETRIES:
+            break
+        retries += 1
+        problems = "\n".join(f"- {v.type}: {v.detail}" for v in last)
+        messages.append({"role": "user", "content": DECIDER_RETRY.format(problems=problems)})
+
+    flagged = plan is None
+    if plan is None:
+        plan = fallback(request, last, partial, box)
+        events.append({"type": "fallback", "reason": "turn cap" if turns >= max_turns else "guard failures"})
+    return CaseResult(case_id=request.case_id, plan=plan, flagged=flagged, violations=violations, retries=retries,
+                      turns=turns, trace=events, usage=usage, cost_usd=round(cost(llm.model, usage), 6),
+                      seconds=round(time.time() - start, 2))
