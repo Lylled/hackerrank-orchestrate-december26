@@ -61,6 +61,23 @@ departs from the suggestion in about 12 of 50 shadow plans with checked reasons,
 creative and the rationale. Before the ranked list existed, 5 of 6 allocation misses came from the model doing
 the arithmetic itself.
 
+Spend rules (one function, `allocation_errors` in calculators.py, used by the `check_plan` tool, the guards and
+the evaluator's code checks):
+
+| Rule | Source |
+|---|---|
+| Total allocated at most the request budget | `budget_usd` in the request |
+| Each scope at most its spend cap | `max_spend_usd` in the case's scopes |
+| Each ad in each scope at most the lower of the scope cap and any ad limit in effect at the cutoff | ad limits |
+| Only the client's campaign ads, only in eligible scopes | scopes, `eligible = 1` |
+| Proposed test cost compared with the budget left after the rollout | request test prices and fees |
+| Each allocation 0 or more; no minimum spend | problem statement: leave unsupported spending unallocated |
+
+The unallocated amount is computed by code, never by the model. Four final-run plans fund nothing, each with a
+reason. Gaps: spending below a cap is not checked (case_404 held an ad to a superseded $67 limit instead of the
+signed $87 and passed every code check; only the judge caught it), and the remaining-capacity field (18 of 792
+ad limits, all with a dollar cap too) is shown to the model but not enforced.
+
 ## 5. Kept simple on purpose
 
 Single decider agent (no planner/critic chain); one narrow handoff to a separate evaluator. No retrieval stack
