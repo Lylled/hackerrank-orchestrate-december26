@@ -79,8 +79,9 @@ def compact_performance(result: str) -> str:
         who = "PEER " if d.get("is_peer") else ""
         lines.append(f"{who}{d['delivery_id']} {d['ad_id']} {d['scope_id']} [{_scope_label(d.get('scope'))}] "
                      f"{d.get('delivery_date')} spend ${d['spend_usd']} impr {d.get('impressions')} clicks "
-                     f"{d.get('clicks')} | " + "; ".join(_reports(d.get("outcome_events") or {}, "outcome")
-                                                        + _reports(d.get("secondary_metrics") or {}, "secondary")))
+                     f"{d.get('clicks')} interactions {d.get('interactions')} video_starts {d.get('video_starts')} | "
+                     + "; ".join(_reports(d.get("outcome_events") or {}, "outcome")
+                                 + _reports(d.get("secondary_metrics") or {}, "secondary")))
     pairs = json.dumps(data.get("by_ad_scope", []), separators=(",", ":"))
     return "deliveries:\n" + "\n".join(lines) + f"\nby_ad_scope (client ad x scope, pooled):\n{pairs}"
 
