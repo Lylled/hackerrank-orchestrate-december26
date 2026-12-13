@@ -393,3 +393,12 @@ Format: date · what · why · who decided · measured result.
   average tokens and cost per request (test RED then GREEN): total $19.97,
   2,463 calls, 47.6k tokens and $0.040 per request. Who: owner approved;
   Claude ran.
+- case_642 kept as it is (2026-12-13). The decider applied the request's own
+  worst-case rule and logged it as a request_rule deviation; the evaluator's
+  code check and the Opus audit still fail the case. Options were to keep it
+  (documented in README and interview brief) or to have the decider state
+  request rules in the rationale and rerun all 500 cases (about $16, nearly
+  all remaining key budget). Kept: one case of 500, already explained, and a
+  rerun would leave no margin. The judge also keeps seeing only the submitted
+  output, not deviations_from_suggestion, so our scores track what official
+  graders see. Who: owner decided; Claude recorded.

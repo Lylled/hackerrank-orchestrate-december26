@@ -10,10 +10,8 @@ Keep items small. Add the eval score delta to an item when it is closed.
    brief draft, X4 secret scan, code.zip staged (secret scan clean; extracted copy: 188 passed, 63 skipped, one
    live case OK). output.csv and code.zip are in the session-4 container only (gitignored): download them from the
    owner's file cards or regenerate (the run is resumable only inside that container).
-3. Owner decisions waiting: (a) case_642: decider funded a pair with a pending audit because the request gave a
-   worst-case rule (exactly 2%); evaluator code check + Opus fail it. Keep as is (documented in README and brief) or
-   change one side (a decider change alters the code hash, so it means a full rerun, about $16); (b) the judge
-   does not see deviations_from_suggestion; (c) merge PR #4 and close PR #3.
+3. Owner decisions: (a) case_642 and (b) judge visibility of deviations_from_suggestion are DECIDED
+   (session 4): keep both as they are; see DECISIONS.md. Still waiting: (c) merge PR #4 and close PR #3.
 4. Owner tasks: export agent traces of sessions 1-3 (and the full session 4 trace from claude.ai) into
    agent-trace/claude-code/, build chat_transcript.zip (log.txt + agent-trace.zip), review README and brief, upload
    the three files (manual or MCP).
