@@ -67,3 +67,13 @@ def test_decider_cost_per_case_comes_from_paid_calls(tmp_path: Path) -> None:
     counts a cached response still carries."""
     text = usage_report(_fake_run(tmp_path), cap_usd=100)
     assert "Decider cost per case: $0.0300 over 2 cases." in text
+
+
+def test_usage_report_has_provider_totals_and_per_request_averages(tmp_path: Path) -> None:
+    """problem_statement.md: provider and model names, calls, input and output tokens, total tokens, average tokens
+    per request, total and per-request cost, per-model breakdown and overall totals (requests = cases in the run)."""
+    text = usage_report(_fake_run(tmp_path), cap_usd=100)
+    assert "Provider: Anthropic" in text
+    assert "| all stages | all models | 6 | 1 | 120 | 540 | 60 | 600 | $0.1310 |" in text
+    assert "Total tokens: 1320 (input 120, output 540, cache write 60, cache read 600)" in text
+    assert "Average per request: 660 tokens, $0.0655 over 2 requests." in text

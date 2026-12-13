@@ -30,10 +30,10 @@ def _stages(run_dir: Path) -> list[tuple[str, Path]]:
     return stages
 
 
-def _usage_table(run_dir: Path) -> tuple[list[str], float]:
+def _usage_table(run_dir: Path) -> tuple[list[str], float, Counter[str]]:
     lines = ["| stage | model | calls | cached replays | input | output | cache write | cache read | cost |",
              "|---|---|---|---|---|---|---|---|---|"]
-    total = 0.0
+    total, overall = 0.0, Counter[str]()
     for stage, folder in _stages(run_dir):
         per_model: dict[str, Counter[str]] = defaultdict(Counter)
         cost: Counter[str] = Counter()
@@ -48,7 +48,10 @@ def _usage_table(run_dir: Path) -> tuple[list[str], float]:
             lines.append(f"| {stage} | {m} | {c['calls']} | {c['cached']} | "
                          + " | ".join(str(c[k]) for k in TOKENS) + f" | ${cost[m]:.4f} |")
             total += cost[m]
-    return lines, round(total, 4)
+            overall.update(c)
+    lines.append(f"| all stages | all models | {overall['calls']} | {overall['cached']} | "
+                 + " | ".join(str(overall[k]) for k in TOKENS) + f" | ${total:.4f} |")
+    return lines, round(total, 4), overall
 
 
 def _telemetry(run_dir: Path) -> list[str]:
@@ -71,11 +74,23 @@ def _telemetry(run_dir: Path) -> list[str]:
     return lines
 
 
+def _totals(overall: Counter[str], total: float, requests: int) -> list[str]:
+    tokens = sum(overall[k] for k in TOKENS)
+    lines = [f"Total tokens: {tokens} (" + ", ".join(f"{k.replace('_', ' ')} {overall[k]}" for k in TOKENS) + ")."]
+    if requests:
+        lines.append(f"Average per request: {tokens / requests:.0f} tokens, ${total / requests:.4f} "
+                     f"over {requests} requests.")
+    return lines
+
+
 def usage_report(run_dir: Path, cap_usd: float) -> str:
-    table, total = _usage_table(run_dir)
+    table, total, overall = _usage_table(run_dir)
+    requests = len(load_results(run_dir))
     lines = [f"# Usage report: {run_dir.name}", "",
              "Built from the per-call logs that code/llm.py writes for every model call (tokens as reported by the "
              "API; cost from the prices in code/config.py). Cached replays cost nothing.", "",
+             "Provider: Anthropic (Messages API).", "",
              *table, "", f"**Total: ${total:.4f}** for this run, of the USD {cap_usd:.0f} project cap.", "",
+             *_totals(overall, total, requests), "",
              "## Retries and guard violations (decider)", "", *_telemetry(run_dir)]
     return "\n".join(lines) + "\n"

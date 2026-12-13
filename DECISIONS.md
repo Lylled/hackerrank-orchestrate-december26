@@ -369,3 +369,27 @@ Format: date · what · why · who decided · measured result.
   name file, line and kind, never the text. 7 tests RED then GREEN. A scan
   of code/ found only pytest's cache (excluded from staging). Who: owner
   approved; Claude built.
+- Final run (owner approved overnight, session 4): decider code 396e323,
+  Sonnet 5.5, 500 scored requests, run dir runs/final. 500/500 plans,
+  0 flagged, 0 fallbacks, 0 errors; 188 cases with a retry (195
+  rationale_too_long, 20 unsupported_reason, 1 schema), all recovered;
+  $15.73, 17 min. output.csv passes the writer check and an independent
+  contract check (header, 500 unique IDs, compact JSON arrays, LF, UTF-8);
+  4 plans fund nothing, each with a reasoned rationale. Resume check: the
+  same command again made 0 calls and rebuilt a byte-identical output.csv.
+  Evaluation: Haiku judged 500 ($1.16): pass 164, partial 325, fail 11.
+  Opus audited the 11 fails + 30 random ($3.08): confirmed 8/11 fails,
+  1/30 false pass (95% interval 1-17%), overall agreement 23/41. Final
+  verdicts: pass 178, partial 313, fail 9. One code-check failure:
+  case_642 funds ad_191 although its misrouting audit is pending; the
+  request itself gives the breakdown (0 of 98 adjudicated, 2 unresolved,
+  denominator 100) and requires the worst case <= 2%, which is exactly 2%.
+  The decider logged it as a request_rule deviation with the exact quote;
+  the evaluator's code check and Opus treat any pending report as
+  unfundable. Also found: the judge never sees deviations_from_suggestion
+  (popped before the plan schema), so Opus wrongly says the change was not
+  logged. Both left for the owner; output not changed. Usage report now
+  lists the provider, an all-stages totals row, total tokens and the
+  average tokens and cost per request (test RED then GREEN): total $19.97,
+  2,463 calls, 47.6k tokens and $0.040 per request. Who: owner approved;
+  Claude ran.
