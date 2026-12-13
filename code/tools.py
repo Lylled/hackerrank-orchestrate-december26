@@ -83,7 +83,7 @@ class ToolBox:
             if name not in self.allowed:
                 raise ToolError(f"unknown or unavailable tool '{name}'")
             result = self._handlers[name](args or {})
-        except (ToolError, KeyError, TypeError, ValueError) as exc:
+        except Exception as exc:  # any tool failure goes back to the model as a result, never crashes the case
             result = {"error": f"{type(exc).__name__}: {exc}"}
         if isinstance(result, list) and result and isinstance(result[0], dict) and "type" in result[0]:
             text = " ".join(b.get("text", "") for b in result if b.get("type") == "text")
@@ -175,6 +175,9 @@ class ToolBox:
 
     def _check_plan(self, args: dict[str, Any]) -> dict[str, Any]:
         allocations = args["allocations"]
+        if not isinstance(allocations, list) or not all(isinstance(a, dict) for a in allocations):
+            raise ToolError("allocations must be a JSON array of objects "
+                            "[{ad_variant_id, scope: {scope_id}, allocation_usd}], not a string")
         errors = allocation_errors(self.store, allocations)
         amounts = [a.get("allocation_usd") for a in allocations]
         total = sum(x for x in amounts if isinstance(x, (int, float)))

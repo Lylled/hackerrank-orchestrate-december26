@@ -118,6 +118,8 @@ def test_devonly_refuses_holdout(tmp_path: Path) -> None:
 
 
 def _hook(payload: Any) -> subprocess.CompletedProcess[str]:
+    if not HOOK.exists():
+        pytest.skip("development hook not present (not shipped in code.zip)")
     text = payload if isinstance(payload, str) else json.dumps(payload)
     return subprocess.run([sys.executable, str(HOOK)], input=text, capture_output=True, text=True, timeout=30)
 

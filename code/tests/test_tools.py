@@ -106,3 +106,11 @@ def test_video_frame_error_is_skipped(tmp_path: Any, monkeypatch: Any) -> None:
     labels = [b["text"] for b in blocks if b["type"] == "text"]
     assert "Frame at 00:00" in labels and "Frame at 00:10" not in labels
     assert sum(b["type"] == "image" for b in blocks) >= 5
+
+
+def test_malformed_check_plan_input_returns_error_not_crash() -> None:
+    """Bug (dry run, scored case): the model sent allocations as a JSON string with trailing junk. The tool must
+    answer with an error the model can act on; it crashed the case instead (AttributeError)."""
+    box = _box("case_01")
+    out = box.call("check_plan", {"allocations": '[{"ad_variant_id":"ad_09"}]</invoke>\n'})
+    assert isinstance(out, str) and "error" in json.loads(out) and "array of objects" in json.loads(out)["error"]

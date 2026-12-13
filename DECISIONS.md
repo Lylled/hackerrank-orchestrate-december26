@@ -322,3 +322,96 @@ Format: date · what · why · who decided · measured result.
   the final run's kept/fallback counts show its effect. Tests 229 -> 240.
   Who: owner decided; Claude built.
 - Key balance USD 36.63 (owner, from the Console, session 4). Who: owner.
+- Function-length and guideline pass (owner asked, session 4): split the four
+  functions over ~40 lines (candidates 52 -> 9 plus _client_pairs,
+  _exclusion_reasons, _rank_pairs, _suggested_fill; decide 62 -> 43 plus
+  _answer_tool_calls, _check_answer, _settle; runner.run 53 -> 43 plus
+  _set_aside_checkpoints, _log_error, _save_case; main 62 -> 7 plus three
+  command-group builders). Behaviour unchanged: candidates output
+  byte-identical on all 537 requests, CLI help identical, tests green.
+  Moved the two model-facing texts left outside prompts.py (candidates note,
+  guard citation hint) into prompts.py and added prompts.py to the run
+  config hash (it was not hashed, so a prompt-text change would have reused
+  old checkpoints; test RED then GREEN). Checked and fine: utf-8 on all file
+  I/O, pathlib, no local paths, full type hints, no unused functions, tool
+  errors returned as results, duplicate-ID check on input, output row/ID
+  check before writing, quota/rate-limit handling. Open for the owner: no
+  per-case token budget (only the 20-turn cap) and no explicit API timeout
+  (SDK default). Who: owner asked; Claude built.
+- Per-case token budget (owner, session 4): MAX_CASE_TOKENS = 300,000
+  (input + output + cache, all turns of one case; I3b Sonnet runs used
+  median 32k, max 101k). Reaching it ends the loop: the latest soft/style
+  draft is kept if there is one, else a flagged fallback with reason
+  "token budget". Test RED then GREEN. API timeout left at the SDK default
+  (10 min), to be noted in the README. Who: owner chose; Claude built.
+- Dry run (owner approved, session 4): Sonnet decider on 10 scored cases
+  (6 cost_per_outcome, 2 net_value, 2 max_confirmed_outcomes, none from the
+  shadow set), Haiku judge, Opus audit of 3, usage report. Found a crash:
+  the model sent check_plan's allocations as a JSON string with trailing
+  junk; the handler iterated the string and raised AttributeError, which
+  ToolBox.call did not catch, so the case died instead of getting a tool
+  error. Fix (test RED then GREEN): check_plan rejects a non-array with a
+  clear ToolError, and ToolBox.call returns any tool exception to the model
+  as an error result (guideline: tool errors are results, never raised).
+  Rerun: 10/10 plans, 0 flagged, 3 retries (rationale_too_long), output
+  check OK; Haiku 5 pass / 5 partial, Opus 2 pass / 1 partial on its 3.
+  Dry-run spend $0.65 (incl. the first attempt). Who: owner approved;
+  Claude ran and fixed.
+- E3 calibration write-up: code/evaluation/calibration.md (evaluator
+  layers, dev-only calibration on 103 broken plans, judge model comparison,
+  setup C trial, dry run, case_04, limits). Numbers copied from the measured
+  entries above. Who: owner approved; Claude wrote.
+- X4 secret scan (owner approved, session 4): code/package.py +
+  `main.py package --run <dir>`: stages code/ (no caches) plus the run's
+  traces as evaluation/traces into submission-stage/, scans every text file
+  for Anthropic-key patterns, the live key's value, private keys, email
+  addresses and .env files, and writes code.zip only when clean. Findings
+  name file, line and kind, never the text. 7 tests RED then GREEN. A scan
+  of code/ found only pytest's cache (excluded from staging). Who: owner
+  approved; Claude built.
+- Final run (owner approved overnight, session 4): decider code 396e323,
+  Sonnet 5.5, 500 scored requests, run dir runs/final. 500/500 plans,
+  0 flagged, 0 fallbacks, 0 errors; 188 cases with a retry (195
+  rationale_too_long, 20 unsupported_reason, 1 schema), all recovered;
+  $15.73, 17 min. output.csv passes the writer check and an independent
+  contract check (header, 500 unique IDs, compact JSON arrays, LF, UTF-8);
+  4 plans fund nothing, each with a reasoned rationale. Resume check: the
+  same command again made 0 calls and rebuilt a byte-identical output.csv.
+  Evaluation: Haiku judged 500 ($1.16): pass 164, partial 325, fail 11.
+  Opus audited the 11 fails + 30 random ($3.08): confirmed 8/11 fails,
+  1/30 false pass (95% interval 1-17%), overall agreement 23/41. Final
+  verdicts: pass 178, partial 313, fail 9. One code-check failure:
+  case_642 funds ad_191 although its misrouting audit is pending; the
+  request itself gives the breakdown (0 of 98 adjudicated, 2 unresolved,
+  denominator 100) and requires the worst case <= 2%, which is exactly 2%.
+  The decider logged it as a request_rule deviation with the exact quote;
+  the evaluator's code check and Opus treat any pending report as
+  unfundable. Also found: the judge never sees deviations_from_suggestion
+  (popped before the plan schema), so Opus wrongly says the change was not
+  logged. Both left for the owner; output not changed. Usage report now
+  lists the provider, an all-stages totals row, total tokens and the
+  average tokens and cost per request (test RED then GREEN): total $19.97,
+  2,463 calls, 47.6k tokens and $0.040 per request. Who: owner approved;
+  Claude ran.
+- case_642 kept as it is (2026-12-13). The decider applied the request's own
+  worst-case rule and logged it as a request_rule deviation; the evaluator's
+  code check and the Opus audit still fail the case. Options were to keep it
+  (documented in README and interview brief) or to have the decider state
+  request rules in the rationale and rerun all 500 cases (about $16, nearly
+  all remaining key budget). Kept: one case of 500, already explained, and a
+  rerun would leave no margin. The judge also keeps seeing only the submitted
+  output, not deviations_from_suggestion, so our scores track what official
+  graders see. Who: owner decided; Claude recorded.
+- Judge evidence fix and full re-judge (2026-12-13, owner approved). The owner
+  asked what happened in the nine fails; five were "made-up engagement
+  numbers". A free code scan of the 19 engagement plans found all 18 figures
+  in the data (delivery_report.interactions): compact_performance in
+  evaluation/judge.py dropped the interactions and video_starts columns, so
+  the judge never saw them. Fixed test-first (51d04d4); judge.py is in the
+  judge config hash, so all 500 were re-judged (Haiku $1.17) and re-audited
+  (Opus, 13 fails + 30 random, $3.56). Final 195 pass, 299 partial, 6 fail;
+  Opus confirmed 4/13 Haiku fails, 2/30 false passes (95% 2-21%). Old
+  verdicts and call logs kept in place (filtered out by hash); the usage
+  report counts both passes: $24.70. Measured judge noise: 134/500 Haiku
+  verdicts moved between pass and partial. output.csv unchanged. Who: owner
+  decided; Claude built, ran and measured.

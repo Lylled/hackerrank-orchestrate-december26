@@ -25,7 +25,8 @@ from tools import _SCHEMAS
 
 # Source files whose behaviour shapes a case result: a change to any of them invalidates the checkpoint.
 __all__ = ["config_hash", "result_from_json", "result_to_json", "run", "seal_existing", "summarize"]
-_HASHED_SOURCES = ["decider.py", "guards.py", "tools.py", "calculators.py", "store.py", "schemas.py", "media.py"]
+_HASHED_SOURCES = ["prompts.py", "decider.py", "guards.py", "tools.py", "calculators.py", "store.py", "schemas.py",
+                   "media.py"]
 STOP = (BudgetExceeded, QuotaExhausted)
 
 
@@ -63,6 +64,29 @@ def _load_checkpoint(run_dir: Path, model: str, chash: str) -> dict[str, CaseRes
     return done
 
 
+def _set_aside_checkpoints(run_dir: Path) -> None:
+    """--no-resume: rename existing checkpoints (kept for the record) so the run starts clean."""
+    stamp = int(time.time())
+    for base in (run_dir, run_dir / SEALED):
+        if (base / "checkpoint.jsonl").exists():
+            (base / "checkpoint.jsonl").rename(base / f"checkpoint.{stamp}.jsonl")
+
+
+def _log_error(base: Path, case_id: str, exc: Exception) -> None:
+    with (base / "errors.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"case_id": case_id, "error": f"{type(exc).__name__}: {exc}"}) + "\n")
+
+
+def _save_case(base: Path, model: str, chash: str, result: CaseResult) -> None:
+    """Write the case's trace, then append its checkpoint line (one JSON line per finished case)."""
+    (base / "traces").mkdir(exist_ok=True)
+    (base / "traces" / f"{result.case_id}.jsonl").write_text(
+        "".join(json.dumps(e, default=str, ensure_ascii=False) + "\n" for e in result.trace), encoding="utf-8")
+    with (base / "checkpoint.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"model": model, "case_id": result.case_id, "config_hash": chash,
+                             "ts": time.time(), "result": result_to_json(result)}, ensure_ascii=False) + "\n")
+
+
 def run(requests: list[Request], model: str, run_dir: Path, max_usd: float, resume: bool = True, workers: int = 5,
         decide_fn: Callable[..., CaseResult] = decide, llm: Any = None, max_turns: int = 20,
         sealed: frozenset[str] | None = None) -> list[CaseResult]:
@@ -73,10 +97,7 @@ def run(requests: list[Request], model: str, run_dir: Path, max_usd: float, resu
     seal_existing(run_dir, sealed)
     chash = config_hash(model)
     if not resume:
-        stamp = int(time.time())
-        for base in (run_dir, run_dir / SEALED):
-            if (base / "checkpoint.jsonl").exists():
-                (base / "checkpoint.jsonl").rename(base / f"checkpoint.{stamp}.jsonl")
+        _set_aside_checkpoints(run_dir)
     done = _load_checkpoint(run_dir, model, chash)
     llm = llm if llm is not None else LLM(model, run_dir, max_usd, cache_dir=run_dir.parent / "llm_cache",
                                          sealed=sealed)
@@ -92,18 +113,11 @@ def run(requests: list[Request], model: str, run_dir: Path, max_usd: float, resu
             stopped.append(exc)
             return
         except Exception as exc:  # one broken case must not kill the run; it stays undone and is retried next run
-            base = artifact_dir(run_dir, request.case_id, sealed)
-            with lock, (base / "errors.jsonl").open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps({"case_id": request.case_id, "error": f"{type(exc).__name__}: {exc}"}) + "\n")
+            with lock:
+                _log_error(artifact_dir(run_dir, request.case_id, sealed), request.case_id, exc)
             return
         with lock:
-            base = artifact_dir(run_dir, request.case_id, sealed)
-            (base / "traces").mkdir(exist_ok=True)
-            (base / "traces" / f"{request.case_id}.jsonl").write_text(
-                "".join(json.dumps(e, default=str, ensure_ascii=False) + "\n" for e in result.trace), encoding="utf-8")
-            with (base / "checkpoint.jsonl").open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps({"model": model, "case_id": request.case_id, "config_hash": chash,
-                                     "ts": time.time(), "result": result_to_json(result)}, ensure_ascii=False) + "\n")
+            _save_case(artifact_dir(run_dir, request.case_id, sealed), model, chash, result)
             done[request.case_id] = result
 
     todo = [r for r in requests if r.case_id not in done]

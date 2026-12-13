@@ -111,3 +111,15 @@ def test_every_judge_tool_call_gets_a_tool_result_and_endless_calls_end_in_revie
     assert v.overall == "needs_review"
     for req in llm.requests[1:]:
         assert req["messages"][-1]["content"][0]["type"] == "tool_result"
+
+
+def test_compact_performance_keeps_interactions_and_video_starts() -> None:
+    # The decider sees every delivery_report column; the judge must too, or it calls real figures made up.
+    from evaluation.judge import compact_performance
+
+    delivery = {"delivery_id": "delivery_1", "ad_id": "ad_1", "scope_id": "scope_1", "delivery_date": "2026-05-26",
+                "spend_usd": 486.43, "impressions": 32242, "clicks": 1134, "interactions": 1554,
+                "video_starts": 9876, "outcome_events": {}, "secondary_metrics": {}}
+    line = compact_performance(json.dumps({"deliveries": [delivery], "by_ad_scope": []}))
+    assert "interactions 1554" in line
+    assert "video_starts 9876" in line

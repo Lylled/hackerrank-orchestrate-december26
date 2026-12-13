@@ -3,13 +3,19 @@
 Status: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs owner decision.
 Keep items small. Add the eval score delta to an item when it is closed.
 
-## NEXT SESSION START HERE (handoff from session 3, 2026-12-12 ~22:30Z = 00:30 owner time)
-1. Restore log.txt from the file the owner uploads, append SESSION START (the log guard hook blocks turns until log.txt grows).
-2. Owner starts with /egm-lite: final review of the session-3 diff (guards, decider loop, fallback redaction, evaluator audit, usage and injection commands). Session 3 PR is open against main; review findings as PROPOSE FIX / CONTEST, owner decides, record in DECISIONS.md.
-3. runs/ is gone in a fresh container; session-3 runs (checkpoints, summaries, call logs, judge/audit verdicts, injection report; no traces, no holdout) are in code/evaluation/experiments/2026-12-12_session3/ (see its README). Current code = I3b: dev 0.983, holdout 0.968 (aggregate), shadow 20/50 cases with a retry (rationale_too_long), 0 fallbacks.
-4. Then: E3 calibration write-up, X4 secret scan, S1 final 500-case Sonnet run (estimate ~$15 decider, ~1 h; get owner approval of cost/time first), S2 Haiku judge on all 500 + Opus audit + `main.py usage`, S3 README, S4 packaging, S5 interview brief.
-5. Feature freeze ~06:30Z (08:30 owner time); submission closes ~12:29Z (14:29 owner time).
-Project spend so far about $36-37 of $100 (estimate: $34-35 before the injection check, which cost $1.50).
+## NEXT SESSION START HERE (handoff from session 4, 2026-12-13 ~00:30Z)
+1. Restore log.txt from the file the owner uploads, append SESSION START.
+2. Done overnight (session 4): egm-lite fixes, function splits, token budget, dry run (found and fixed a tool
+   crash), FINAL RUN (500/500, $15.73), Haiku judge + Opus audit, evaluation.md, usage_report.md, README, interview
+   brief draft, X4 secret scan, code.zip staged (secret scan clean; extracted copy: 188 passed, 63 skipped, one
+   live case OK). output.csv and code.zip are in the session-4 container only (gitignored): download them from the
+   owner's file cards or regenerate (the run is resumable only inside that container).
+3. Owner decisions: (a) case_642 and (b) judge visibility of deviations_from_suggestion are DECIDED
+   (session 4): keep both as they are; see DECISIONS.md. Still waiting: (c) merge PR #4 and close PR #3.
+4. Owner tasks: export agent traces of sessions 1-3 (and the full session 4 trace from claude.ai) into
+   agent-trace/claude-code/, build chat_transcript.zip (log.txt + agent-trace.zip), review README and brief, upload
+   the three files (manual or MCP).
+5. Submission closes ~12:29Z (14:29 owner time). Project spend about $62 of $100; key about $11 left.
 
 Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Tasks 1-11 done). Plan file is the step-level record.
 
@@ -52,8 +58,8 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 ## 4. Evaluator agent
 - [x] E1 Deterministic checks layer (schema, budget, caps, eligibility, cutoff, citation existence, metric recomputation).
 - [x] E2 LLM judge agent with its own read-only tools: evidence / reasoning / decision verdict per case, with reasons.
-- [~] E3 Calibrate the judge on samples (does it agree with worked plans? spot-check).
-- [~] E4 evaluation.md generator (one verdict per scored case_id) + scored traces export.
+- [x] E3 Calibrate the judge on samples (does it agree with worked plans? spot-check).
+- [x] E4 evaluation.md generator (one verdict per scored case_id) + scored traces export.
 - [x] E5 usage_report.md generator: `main.py usage --run <dir>` (per stage x model calls/tokens/cost, decider retry and violation telemetry; sealed cases in totals only). Session 3.
 
 ## 5. Regression eval + CI
@@ -70,7 +76,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] X2 Planted-injection check: `main.py injection --run-dir <dir> --max-usd <cap> --baseline <clean dev run>` (dev cases only, live). Sonnet on 27 dev: obeyed 0/27, funded planted scope 0/27; report in code/evaluation/experiments/injection_dev.md. Session 3.
 - [x] X3 Test that no holdout answer leaks into prompts, tool descriptions or examples. Task 9.
 - [x] X3b Holdout leak prevention, 5 layers: sealed artifacts, aggregate-only holdout history, devonly helper, PreToolUse holdout guard hook (+ ripgrep .ignore), tests. See DECISIONS.md. For per-case analysis use code/evaluation/devonly.py.
-- [ ] X4 Secret scan (API-key-like strings, .env, owner email) over everything packaged; abort on findings. Task 13.
+- [x] X4 Secret scan (API-key-like strings, .env, owner email) over everything packaged; abort on findings. Task 13.
 - [x] X5 Anti-overfitting: decider changes in session 3 (I1-I3b) were judged by scorer, aggregate holdout and shadow telemetry, not by evaluator verdicts.
 - Dataset scan 2026-12-12: no instruction-like text in SQLite text columns, request CSVs or 30 campaign briefs; images/video not text-searchable.
 
@@ -95,7 +101,7 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] D7 Other providers: researched; owner keeps Anthropic for the judge.
 - [x] case_04: option 1 chosen by owner (session 3): worked answer kept as the label, no code change; note in DECISIONS.md to carry into S3 README limitations and S5 interview brief.
 - [x] Holdout guard tightened (session 3): wildcard paths and recursive grep that can reach the worked answers file are blocked (DECISIONS.md).
-- [~] E3 finish: Opus audit step done (session 3); calibration write-up for the README/evaluation docs still open.
+- [x] E3 finish: Opus audit step (session 3); calibration write-up in code/evaluation/calibration.md (session 4).
 
 ## 5e. Session 3 improvements (2026-12-12/13; freeze ~08:30 owner's time, audit build starts by ~07:00)
 - [x] Sonnet baseline on current code (dev 0.969, shadow clean, ~$0.03/case).
@@ -106,11 +112,11 @@ Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Task
 - [x] Setup-C Opus audit step (owner: Opus wins, sample from pass+partial, 30). `main.py audit`; trial on 50 shadow plans: 7 audited, agreement 5/7, Opus ~$0.07/case (DECISIONS.md).
 
 ## 6. Submission
-- [ ] S1 Full 500-case run (cost/time estimate approved first), resumable.
-- [ ] S2 Evaluator over full run → evaluation.md, usage_report.md.
-- [ ] S3 README (setup, one command, architecture, comparisons, evaluator, nondeterminism; known limitations incl. case_04 label ambiguity).
-- [ ] S4 Package code.zip, chat_transcript.zip; checklist in engineering-guidelines §9.
-- [ ] S5 Interview brief (include case_04 ambiguity and the holdout guard's limits).
+- [x] S1 Full 500-case run (cost/time estimate approved first), resumable.
+- [x] S2 Evaluator over full run → evaluation.md, usage_report.md.
+- [~] S3 README (draft in code/README.md, owner review) (setup, one command, architecture, comparisons, evaluator, nondeterminism; known limitations incl. case_04 label ambiguity).
+- [~] S4 Package (code.zip staged and checked; chat_transcript.zip needs the owner's trace exports) code.zip, chat_transcript.zip; checklist in engineering-guidelines §9.
+- [~] S5 Interview brief (draft in docs/interview_brief.md, owner review) (include case_04 ambiguity and the holdout guard's limits).
 
 ## Data observations (fill as found)
 - 500 scored cases, 30 campaigns, objectives: cost_per_outcome 418, net_value 52, max_confirmed_outcomes 30. No overlap between sample and scored case IDs.

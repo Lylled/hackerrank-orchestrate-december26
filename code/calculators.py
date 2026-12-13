@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, TypedDict
 
+from prompts import SUGGESTION_NOTE
 from store import Request, Store
 
 
@@ -153,13 +154,6 @@ def _efficiency(pool: dict[str, Any], request: Request) -> float:
     return float(value) if value is not None else float("inf")
 
 
-SUGGESTION_NOTE = (
-    "The suggestion applies the data rules only: eligibility, caps, ad limits, the secondary limit and the "
-    "objective. Leave it only for an explicit rule written in the request or brief that it cannot apply, such as "
-    "booking at most one reservation or a complete block at its signed amount, or a sign-off or creative rule "
-    "that says which ad may or may not run. A request that merely describes or names the ad it wants is not a "
-    "restriction: rank by the objective. If you leave it, list every ad x scope you changed in "
-    "deviations_from_suggestion with reason request_rule and the exact quote; otherwise use the suggestion.")
 
 
 def pair_evidence(store: Store, delivery_ids: list[str]) -> dict[str, list[str]]:
@@ -170,32 +164,42 @@ def pair_evidence(store: Store, delivery_ids: list[str]) -> dict[str, list[str]]
     return {"delivery_ids": delivery_ids, "outcome_report_ids": outcome, "secondary_report_ids": secondary}
 
 
-def candidates(store: Store) -> dict[str, Any]:
-    """Fundable client ad x scope pairs ranked by the objective, exclusions with reasons, and a suggested fill:
-    best pair first up to its cap, one ad per scope, until the budget runs out."""
-    req = store.request
-    caps = allowed_caps(store)
-    scopes = {s["scope_id"]: s for s in store.scopes()}
+def _client_pairs(store: Store) -> dict[tuple[str, str], list[str]]:
+    """Delivery IDs of each client (non-peer) ad x scope pair."""
     groups: dict[tuple[str, str], list[str]] = {}
     for d in store.deliveries():
         if not d["is_peer"]:
             groups.setdefault((d["ad_id"], d["scope_id"]), []).append(d["delivery_id"])
+    return groups
+
+
+def _exclusion_reasons(req: Request, scope: dict[str, Any], cap: float, primary: dict[str, Any],
+                       sec: dict[str, Any], passes: bool | None) -> list[str]:
+    """Why a pair cannot be funded today (empty list = fundable)."""
+    reasons = []
+    if not scope.get("eligible"):
+        reasons.append("scope_ineligible")
+    elif cap <= 0:
+        reasons.append("no_spend_room (scope cap or ad limit is 0)")
+    if primary["status"] != "confirmed":
+        reasons.append(f"primary_not_confirmed ({primary['status']})")
+    if sec["status"] != "confirmed":
+        reasons.append(f"secondary_not_confirmed ({sec['status']})")
+    elif not passes:
+        reasons.append(f"secondary_fails_limit ({sec['value']} {req.secondary_operator} {req.secondary_limit_pct})")
+    return reasons
+
+
+def _rank_pairs(store: Store, scopes: dict[str, dict[str, Any]], caps: dict[tuple[str, str], float]
+                ) -> tuple[list[tuple[Any, dict[str, Any]]], list[dict[str, Any]]]:
+    """(fundable pairs with their objective sort key, best first; excluded pairs with reasons)."""
+    req = store.request
     ranked, excluded = [], []
-    for (ad, scope), ids in sorted(groups.items()):
+    for (ad, scope), ids in sorted(_client_pairs(store).items()):
         pool = pooled(store, ids, req.success_event, req.secondary_metric)
         primary, sec = objective_metric(pool, req), pool["secondary"]
         passes = meets_limit(sec["value"], req.secondary_operator, req.secondary_limit_pct)
-        reasons = []
-        if not scopes.get(scope, {}).get("eligible"):
-            reasons.append("scope_ineligible")
-        elif caps.get((ad, scope), 0) <= 0:
-            reasons.append("no_spend_room (scope cap or ad limit is 0)")
-        if primary["status"] != "confirmed":
-            reasons.append(f"primary_not_confirmed ({primary['status']})")
-        if sec["status"] != "confirmed":
-            reasons.append(f"secondary_not_confirmed ({sec['status']})")
-        elif not passes:
-            reasons.append(f"secondary_fails_limit ({sec['value']} {req.secondary_operator} {req.secondary_limit_pct})")
+        reasons = _exclusion_reasons(req, scopes.get(scope, {}), caps.get((ad, scope), 0), primary, sec, passes)
         entry = {"ad_id": ad, "scope_id": scope, "primary": primary, "cost_per_outcome": pool["cost_per_outcome"],
                  "secondary": {**sec, "meets_limit": passes}, "spend_usd": pool["spend_usd"],
                  "qualifying_outcomes": pool["outcomes"], "evidence": pair_evidence(store, ids)}
@@ -204,8 +208,15 @@ def candidates(store: Store) -> dict[str, Any]:
         else:
             ranked.append((_efficiency(pool, req), {**entry, "pair_cap_usd": caps[(ad, scope)]}))
     ranked.sort(key=lambda item: item[0])
-    left, room = float(req.budget_usd), {s: float(v["max_spend_usd"]) for s, v in scopes.items()
-                                          if v["eligible"] and v["max_spend_usd"] is not None}
+    return ranked, excluded
+
+
+def _suggested_fill(ranked: list[tuple[Any, dict[str, Any]]], scopes: dict[str, dict[str, Any]], budget: float
+                    ) -> tuple[list[dict[str, Any]], float, dict[str, float]]:
+    """Greedy fill: best pair first up to its cap and its scope's room, one ad per scope, until the budget is used.
+    Returns (allocations, budget left, room left per capped scope)."""
+    left, room = float(budget), {s: float(v["max_spend_usd"]) for s, v in scopes.items()
+                                 if v["eligible"] and v["max_spend_usd"] is not None}
     suggested, funded = [], set()
     for _, c in ranked:
         scope = c["scope_id"]
@@ -218,6 +229,16 @@ def candidates(store: Store) -> dict[str, Any]:
         funded.add(scope)
         left -= amount
         room[scope] = room.get(scope, amount) - amount
+    return suggested, left, room
+
+
+def candidates(store: Store) -> dict[str, Any]:
+    """Fundable client ad x scope pairs ranked by the objective, exclusions with reasons, and a suggested fill:
+    best pair first up to its cap, one ad per scope, until the budget runs out."""
+    req = store.request
+    scopes = {s["scope_id"]: s for s in store.scopes()}
+    ranked, excluded = _rank_pairs(store, scopes, allowed_caps(store))
+    suggested, left, room = _suggested_fill(ranked, scopes, req.budget_usd)
     return {"objective": req.objective, "budget_usd": req.budget_usd, "note": SUGGESTION_NOTE,
             "ranked": [dict(c, rank=i + 1) for i, (_, c) in enumerate(ranked)], "excluded": excluded,
             "suggested_allocations": suggested, "unallocated_after_suggestion": round(left, 2),
