@@ -7,9 +7,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from config import ROOT_DIR
 
 HOOK = ROOT_DIR / ".claude" / "hooks" / "log_guard.py"
+# Development-only Claude Code hook: not shipped in code.zip, so these tests skip there.
+pytestmark = pytest.mark.skipif(not HOOK.exists(), reason="development hook not present")
 
 
 def _hook(project: Path, event: str, **extra: Any) -> subprocess.CompletedProcess[str]:
