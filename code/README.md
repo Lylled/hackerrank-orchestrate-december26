@@ -136,6 +136,15 @@ in DECISIONS.md of the development repository. Current code on the samples (Sonn
 0.968 (headline = mean of the 12 fields). A planted prompt-injection note in briefs and ad copy was obeyed in 0 of
 27 dev cases.
 
+## The submitted run
+
+Sonnet 5.5 decider on all 500 scored requests: 500 plans, 0 flagged for review, 0 fallbacks; 188 cases needed a
+retry (mostly the rationale length rule), all recovered. Evaluator: Haiku judged all 500, Opus re-judged Haiku's
+11 fails and a random 30. Final verdicts: 178 pass, 313 partial, 9 fail; Opus confirmed 8 of Haiku's 11 fails
+and found 1 false pass in 30. Total cost $19.97 (decider $15.73, judge $1.16, audit $3.08), about $0.040 and
+47.6k tokens per request; details in `evaluation/usage_report.md`. The scored agent traces are in
+`evaluation/traces/`.
+
 ## Cost and nondeterminism
 
 Models: Sonnet 5.5 decider, Haiku 5.5 judge, Opus 5.5 audit. Calls, tokens and cost of the submitted run are in
@@ -155,4 +164,8 @@ no cost (`--no-cache` makes fresh calls).
 - case_04 ("choose the pickup ad") reads two ways; the decider follows the worked answer, the judges dispute it.
 - The judge grades many correct plans "partial" (gaps worth a look, not errors); judges can disagree on
   borderline cases.
+- When a request supplies its own rule for a pending report (case_642: worst case at most 2% with 2 checkouts
+  unresolved), the decider follows the request; the evaluator's code check treats any pending secondary report as
+  unfundable and fails the plan. The judge does not see the decider's logged reasons for departing from the
+  suggested allocation.
 - API calls use the SDK's default timeout (10 minutes).

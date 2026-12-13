@@ -145,3 +145,18 @@ code; project cap USD 100.
 | Output contract | `code/schemas.py`, `code/writer.py`; `output.csv` |
 | Usage and cost report | `code/evaluation/usage.py`; `evaluation/usage_report.md` |
 | Reproducibility | `code/README.md`, resumable `code/runner.py` |
+
+## 14. Final run (2026-12-12/13)
+
+- Decider: Sonnet 5.5, code 396e323, 500/500 plans, 0 flagged, 0 fallbacks, 0 errors; 188 cases with a retry
+  (195 rationale_too_long, 20 unsupported_reason, 1 schema), all recovered; $15.73, 17 minutes.
+- output.csv: writer check and an independent contract check pass; 4 plans fund nothing, each reasoned.
+- Resume: rerunning the same command made 0 API calls and rebuilt a byte-identical output.csv.
+- Evaluator: Haiku 164 pass / 325 partial / 11 fail ($1.16); Opus audit of 11 fails + 30 random ($3.08):
+  8/11 fails confirmed, 1/30 false pass (95% interval 1–17%). Final: 178 pass, 313 partial, 9 fail.
+- Total $19.97, 2,463 calls, 47.6k tokens and $0.040 per request. Project spend about $57.
+- Talking point, case_642: the request gives a pending audit's breakdown and a worst-case rule (≤ 2%, exactly
+  met); the decider followed the request with a quoted reason, the evaluator's code check and Opus failed it.
+  Shows the evaluator is strict and independent, and where the two disagree; owner decision whether to change
+  either side.
+
