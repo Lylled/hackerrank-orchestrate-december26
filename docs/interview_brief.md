@@ -117,8 +117,8 @@ with code checks; judge calibrated on 103 broken plans (all caught).
 
 ## 10. Known limitations
 
-See the README: no pre-LLM gate, closed list of departure reasons, case_04 ambiguity, judge "partial" inflation,
-SDK default timeout.
+See the README: no pre-LLM gate, closed list of departure reasons, case_04 ambiguity, judge "partial" inflation
+and noise, superseded-rule mistakes (case_404, case_409), SDK default timeout.
 
 ## 11. Monitoring in production
 
@@ -152,9 +152,18 @@ code; project cap USD 100.
   (195 rationale_too_long, 20 unsupported_reason, 1 schema), all recovered; $15.73, 17 minutes.
 - output.csv: writer check and an independent contract check pass; 4 plans fund nothing, each reasoned.
 - Resume: rerunning the same command made 0 API calls and rebuilt a byte-identical output.csv.
-- Evaluator: Haiku 164 pass / 325 partial / 11 fail ($1.16); Opus audit of 11 fails + 30 random ($3.08):
-  8/11 fails confirmed, 1/30 false pass (95% interval 1–17%). Final: 178 pass, 313 partial, 9 fail.
-- Total $19.97, 2,463 calls, 47.6k tokens and $0.040 per request. Project spend about $57.
+- Evaluator, first pass: Haiku 11 fails, Opus audit, final 178 pass / 313 partial / 9 fail. Five of the nine
+  were "made-up engagement numbers". A free code scan of all 19 engagement plans found all 18 figures in the data:
+  the judge's evidence summary dropped the delivery `interactions` and `video_starts` columns the decider sees.
+  Talking point: the evaluator's own bug, caught by checking the checker in code.
+- Fix test-first (judge.py, part of the judge config hash, so every verdict was redone): Haiku 177 pass / 310
+  partial / 13 fail ($1.17); Opus audit of 13 fails + 30 random ($3.56): 4/13 fails confirmed, 2/30 false passes
+  (95% interval 2–21%). Final: 195 pass, 299 partial, 6 fail. The five engagement cases are now partial.
+- Six fails: case_67 and case_155 blame a funnel gap on returns; case_465 proposes a test that ignores a related
+  ad's result; case_409 and case_404 follow superseded rules (wrong ad; $20 moved to a costlier ad); case_642.
+- Judge noise, measured: 134/500 Haiku verdicts moved between pass and partial across the two passes.
+- Cost: one pass $20.46 ($0.041 per request); both judging passes counted, $24.70, 3,117 calls, 31.4M tokens.
+  Project spend about $62.
 - Talking point, case_642: the request gives a pending audit's breakdown and a worst-case rule (≤ 2%, exactly
   met); the decider followed the request with a quoted reason, the evaluator's code check and Opus failed it.
   Shows the evaluator is strict and independent, and where the two disagree; owner decision whether to change

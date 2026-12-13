@@ -15,7 +15,7 @@ Keep items small. Add the eval score delta to an item when it is closed.
 4. Owner tasks: export agent traces of sessions 1-3 (and the full session 4 trace from claude.ai) into
    agent-trace/claude-code/, build chat_transcript.zip (log.txt + agent-trace.zip), review README and brief, upload
    the three files (manual or MCP).
-5. Submission closes ~12:29Z (14:29 owner time). Project spend about $57 of $100; key about $16 left.
+5. Submission closes ~12:29Z (14:29 owner time). Project spend about $62 of $100; key about $11 left.
 
 Status refreshed 2026-12-12 (session 2): sections 0-5 synced with the plan (Tasks 1-11 done). Plan file is the step-level record.
 

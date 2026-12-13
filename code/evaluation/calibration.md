@@ -70,4 +70,9 @@ decider follows it, and the evaluator disputes it. The owner chose to document t
 - Calibration covers the failure types we planted; a novel failure is only as visible as the judge's general
   reading of the case.
 - The judge grades many correct worked plans "partial"; partial means "gaps worth a look", not "wrong".
-- Judges are LLMs and not deterministic; a rerun can move a borderline case between pass and partial.
+- Judges are LLMs and not deterministic; a rerun can move a borderline case between pass and partial. Measured on
+  the final run: 134 of 500 Haiku verdicts moved between pass and partial across two judging passes.
+- The judge only knows what its evidence summary shows. The first final-run pass failed five plans for "made-up"
+  engagement figures that were in the delivery report's `interactions` column, which the summary left out. A code
+  scan of the 19 engagement plans (18/18 figures found in the data) exposed it; the summary now carries every
+  delivery column, with a test, and all 500 were re-judged.

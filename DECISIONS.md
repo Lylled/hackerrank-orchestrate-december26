@@ -402,3 +402,16 @@ Format: date · what · why · who decided · measured result.
   rerun would leave no margin. The judge also keeps seeing only the submitted
   output, not deviations_from_suggestion, so our scores track what official
   graders see. Who: owner decided; Claude recorded.
+- Judge evidence fix and full re-judge (2026-12-13, owner approved). The owner
+  asked what happened in the nine fails; five were "made-up engagement
+  numbers". A free code scan of the 19 engagement plans found all 18 figures
+  in the data (delivery_report.interactions): compact_performance in
+  evaluation/judge.py dropped the interactions and video_starts columns, so
+  the judge never saw them. Fixed test-first (51d04d4); judge.py is in the
+  judge config hash, so all 500 were re-judged (Haiku $1.17) and re-audited
+  (Opus, 13 fails + 30 random, $3.56). Final 195 pass, 299 partial, 6 fail;
+  Opus confirmed 4/13 Haiku fails, 2/30 false passes (95% 2-21%). Old
+  verdicts and call logs kept in place (filtered out by hash); the usage
+  report counts both passes: $24.70. Measured judge noise: 134/500 Haiku
+  verdicts moved between pass and partial. output.csv unchanged. Who: owner
+  decided; Claude built, ran and measured.

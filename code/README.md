@@ -140,9 +140,12 @@ in DECISIONS.md of the development repository. Current code on the samples (Sonn
 
 Sonnet 5.5 decider on all 500 scored requests: 500 plans, 0 flagged for review, 0 fallbacks; 188 cases needed a
 retry (mostly the rationale length rule), all recovered. Evaluator: Haiku judged all 500, Opus re-judged Haiku's
-11 fails and a random 30. Final verdicts: 178 pass, 313 partial, 9 fail; Opus confirmed 8 of Haiku's 11 fails
-and found 1 false pass in 30. Total cost $19.97 (decider $15.73, judge $1.16, audit $3.08), about $0.040 and
-47.6k tokens per request; details in `evaluation/usage_report.md`. The scored agent traces are in
+13 fails and a random 30. Final verdicts: 195 pass, 299 partial, 6 fail; Opus confirmed 4 of Haiku's 13 fails
+and found 2 false passes in 30 (95% interval 2-21%). Decider $15.73, judge $1.17, audit $3.56: about $0.041 per
+request for one decide-and-evaluate pass. The evaluator ran twice: a scan of the first pass's five "made-up
+number" fails found every figure in the data (the judge's evidence summary had dropped the delivery
+`interactions` and `video_starts` columns), so the summary was fixed test-first and all 500 re-judged. The usage
+report counts both passes: $24.70 in total, 31.4M tokens; details in `evaluation/usage_report.md`. The scored agent traces are in
 `evaluation/traces/`.
 
 ## Cost and nondeterminism
@@ -168,4 +171,9 @@ no cost (`--no-cache` makes fresh calls).
   unresolved), the decider follows the request; the evaluator's code check treats any pending secondary report as
   unfundable and fails the plan. The judge does not see the decider's logged reasons for departing from the
   suggested allocation.
+- The six fails are mostly wrong statements around a correct allocation (a funnel gap blamed on returns twice, a
+  weak test design) and two superseded-rule mistakes that move money: case_409 funds the ad a signed handoff
+  excludes, case_404 holds an ad to a superseded $67 limit ($20 to a costlier ad). Plus case_642 above.
+- The judge is noisy: between the two judging passes, 134 of 500 Haiku verdicts moved between pass and partial,
+  and Opus agreed with Haiku's overall verdict in 16 of 43 audited cases. Fails are more stable than passes.
 - API calls use the SDK's default timeout (10 minutes).
