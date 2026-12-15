@@ -7,7 +7,7 @@ unsupported budget unallocated with a reason. Claude reads the briefs, the data 
 decisions. Deterministic Python computes every number and enforces every hard rule.
 
 This repository contains my entry to the HackerRank Orchestrate hackathon of December 2026. **I took part in the
-live contest and placed 204th out of 3,957 participants (top 5.2%).**
+live contest and placed 248th out of 4 459 participants (top 5.6%).**
 
 The evaluation was based on:
 - The code
